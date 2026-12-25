@@ -1,0 +1,20 @@
+{
+  "name": "streetline-3d-prototype",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Browser-playable gameplay prototype for STREETLINE 3D",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0 --port 3000",
+    "build": "vite build",
+    "preview": "vite preview --host 0.0.0.0 --port 3000"
+  },
+  "dependencies": {
+    "@fontsource/bebas-neue": "^5.2.6",
+    "@fontsource/inter": "^5.2.6",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "vite": "^7.2.2"
+  }
+}

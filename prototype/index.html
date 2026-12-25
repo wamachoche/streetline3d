@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#0c0f14" />
+    <meta name="description" content="STREETLINE 3D — playable skateboarding prototype" />
+    <title>STREETLINE 3D — Harbor Plaza Prototype</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%230a0d12'/%3E%3Cpath d='M18 14h26l-8 36H10z' fill='%23d8ff3e'/%3E%3Cpath d='M30 14h20l-8 36H26z' fill='%23ff6a3d'/%3E%3C/svg%3E" />
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="game-canvas" aria-label="STREETLINE 3D game world"></canvas>
+      <div class="screen-fx" aria-hidden="true"></div>
+
+      <!-- MAIN MENU -->
+      <section id="menu" class="menu-layer">
+        <header class="menu-top">
+          <div class="brand-mark">
+            <span class="brand-slash"></span>
+            <span>STREETLINE</span>
+          </div>
+          <div class="profile-chip" id="profile-chip">
+            <div class="chip-level" id="menu-level">LV 1</div>
+            <div class="chip-body">
+              <div class="chip-name">HARBOR RIDER</div>
+              <div class="xp-track"><i id="menu-xp-bar"></i></div>
+            </div>
+            <div class="chip-credits"><b id="menu-credits">0</b><span>CREDS</span></div>
+          </div>
+        </header>
+
+        <div class="menu-hero">
+          <p class="eyebrow">HARBOR PLAZA · FIRST PLAYABLE</p>
+          <h1>STREET<span>LINE</span><em>3D</em></h1>
+          <p class="hero-copy">Push the line. Own the landing.</p>
+          <div class="hero-stats">
+            <div><b id="menu-best-score">0</b><span>BEST SCORE</span></div>
+            <div><b id="menu-tricks">0</b><span>TRICKS LANDED</span></div>
+            <div><b id="menu-missions">0/6</b><span>CAREER</span></div>
+          </div>
+        </div>
+
+        <nav class="menu-panel" aria-label="Main menu">
+          <button class="menu-btn menu-btn--primary" data-nav="modes">
+            <span class="num">01</span><span class="label">PLAY</span><span class="sub">Pick a mode and drop in</span>
+          </button>
+          <div class="menu-grid">
+            <button class="menu-btn" data-nav="career"><span class="num">02</span><span class="label">CAREER</span></button>
+            <button class="menu-btn" data-action="quick-free"><span class="num">03</span><span class="label">FREE SKATE</span></button>
+            <button class="menu-btn" data-nav="customize"><span class="num">04</span><span class="label">CUSTOMIZE</span></button>
+            <button class="menu-btn" data-nav="parks"><span class="num">05</span><span class="label">SKATEPARKS</span></button>
+            <button class="menu-btn" data-nav="challenges"><span class="num">06</span><span class="label">CHALLENGES <i id="challenge-dot" class="dot hidden"></i></span></button>
+            <button class="menu-btn" data-nav="achievements"><span class="num">07</span><span class="label">ACHIEVEMENTS</span></button>
+            <button class="menu-btn" data-nav="settings"><span class="num">08</span><span class="label">SETTINGS</span></button>
+          </div>
+          <p class="menu-foot">Offline-ready prototype · No purchases · Progress saves on this device</p>
+        </nav>
+      </section>
+
+      <!-- GENERIC SCREENS -->
+      <div id="screen-root" class="screen-layer" aria-live="polite"></div>
+
+      <!-- GAMEPLAY HUD -->
+      <section id="hud" class="hud hidden" aria-label="Gameplay heads-up display">
+        <div class="hud-top">
+          <div class="hud-score">
+            <span class="hud-kicker">SCORE</span>
+            <b id="hud-score">0</b>
+            <span class="hud-pending" id="hud-pending"></span>
+          </div>
+          <div class="hud-objective">
+            <span class="hud-kicker" id="hud-mode">FREE SKATE</span>
+            <strong id="hud-objective">Ride anywhere. Land tricks.</strong>
+            <div class="hud-objective-track"><i id="hud-objective-bar"></i></div>
+          </div>
+          <div class="hud-right">
+            <div class="hud-timer"><span class="hud-kicker" id="hud-timer-label">TIME</span><b id="hud-timer">∞</b></div>
+            <button class="icon-btn" id="hud-camera" aria-label="Change camera" title="Change camera (V)">◉</button>
+            <button class="icon-btn" id="hud-pause" aria-label="Pause" title="Pause (P)">Ⅱ</button>
+          </div>
+        </div>
+
+        <div class="hud-side">
+          <div class="speed-meter"><span>SPEED</span><b id="hud-speed">0</b><em>KM/H</em><div class="speed-track"><i id="hud-speed-bar"></i></div></div>
+          <div class="status-chip" id="hud-status">ROLLING</div>
+          <div class="balance-meter hidden" id="balance-meter"><span id="balance-label">MANUAL BALANCE</span><div class="balance-track"><i id="balance-fill"></i><u></u></div></div>
+          <div class="fps-chip" id="hud-fps">60 FPS</div>
+        </div>
+
+        <div class="combo-display" id="combo-display">
+          <div class="combo-chain"><b id="combo-mult">x1.0</b><span id="combo-label">COMBO</span></div>
+          <div class="combo-timer"><i id="combo-timer-bar"></i></div>
+        </div>
+
+        <div class="trick-feed" id="trick-feed" aria-live="polite"></div>
+
+        <!-- TOUCH CONTROLS -->
+        <div id="touch-controls" class="touch-controls">
+          <div class="joystick-zone" id="joystick-zone" aria-label="Movement joystick">
+            <div class="joystick-base">
+              <span class="joy-hint joy-up">PUSH</span>
+              <span class="joy-hint joy-down">BRAKE</span>
+              <span class="joy-hint joy-left">CARVE</span>
+              <span class="joy-hint joy-right">CARVE</span>
+              <div class="joystick-knob" id="joystick-knob"></div>
+            </div>
+          </div>
+          <div class="action-pad" id="action-pad">
+            <button class="act act--minor act--spinL" data-act="spinL" data-held="true" aria-label="Spin left">↺<small>SPIN</small></button>
+            <button class="act act--minor act--spinR" data-act="spinR" data-held="true" aria-label="Spin right">↻<small>SPIN</small></button>
+            <button class="act act--small act--shove" data-act="shove" aria-label="Pop shove-it. Double tap for 360 shove-it.">SHOVE</button>
+            <button class="act act--small act--kick" data-act="kickflip" aria-label="Kickflip">KICK</button>
+            <button class="act act--small act--heel" data-act="heelflip" aria-label="Heelflip">HEEL</button>
+            <button class="act act--minor act--manual" data-act="manual" data-held="true" aria-label="Manual. Hold.">MANUAL</button>
+            <button class="act act--small act--grind" data-act="grind" aria-label="Grind. Magnet onto a nearby rail.">GRIND</button>
+            <button class="act act--minor act--brake" data-act="brake" data-held="true" aria-label="Brake or powerslide. Hold.">BRAKE</button>
+            <button class="act act--ollie" data-act="ollie" aria-label="Ollie">OLLIE</button>
+          </div>
+        </div>
+      </section>
+
+      <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
+      <div id="fade" class="fade-layer" aria-hidden="true"></div>
+
+      <!-- FIRST-RUN TUTORIAL -->
+      <section id="tutorial" class="overlay hidden" aria-label="How to skate">
+        <div class="tutorial-card">
+          <p class="eyebrow">QUICK START</p>
+          <h2>FIND YOUR <span>LINE</span></h2>
+          <div class="tutorial-grid">
+            <div><b>01 · MOVE</b><p>Use the joystick or <kbd>W A S D</kbd>. Up pushes. Left and right carve.</p></div>
+            <div><b>02 · POP</b><p>Tap <kbd>OLLIE</kbd> or <kbd>Space</kbd>. Charge speed first. Ramps launch you higher.</p></div>
+            <div><b>03 · FLIP</b><p>In the air, tap <kbd>KICK</kbd>, <kbd>HEEL</kbd>, or <kbd>SHOVE</kbd>. Double-tap SHOVE for a 360 shove-it.</p></div>
+            <div><b>04 · SPIN</b><p>Hold <kbd>SPIN</kbd> or <kbd>Q</kbd> / <kbd>E</kbd> in the air. Land with the board level.</p></div>
+            <div><b>05 · GRIND</b><p>Ollie onto a rail. The trucks lock on when you come down on it. Steer to keep balance.</p></div>
+            <div><b>06 · BANK IT</b><p>Land clean to bank your combo. Chain tricks within 2.6 seconds to raise the multiplier.</p></div>
+          </div>
+          <div class="tutorial-actions">
+            <button class="btn btn--primary" id="tutorial-start">DROP IN</button>
+            <button class="btn btn--ghost" id="tutorial-skip">SKIP TIPS</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- RESULTS -->
+      <section id="results" class="overlay hidden" aria-label="Run results">
+        <div class="results-card">
+          <p class="eyebrow" id="result-kicker">RUN COMPLETE</p>
+          <h2 id="result-title">NICE LINE</h2>
+          <p class="result-sub" id="result-sub"></p>
+          <div class="result-medal hidden" id="result-medal"><span id="result-medal-icon">●</span><b id="result-medal-label">BRONZE</b></div>
+          <div class="result-grid">
+            <div><b id="result-score">0</b><span>SCORE</span></div>
+            <div><b id="result-tricks">0</b><span>TRICKS</span></div>
+            <div><b id="result-best-combo">x1.0</b><span>BEST MULTI</span></div>
+            <div><b id="result-time">0.0s</b><span>TIME</span></div>
+          </div>
+          <div class="result-rewards" id="result-rewards"></div>
+          <div class="result-actions">
+            <button class="btn btn--primary" id="result-retry">RETRY</button>
+            <button class="btn btn--ghost" id="result-next">CHANGE MODE</button>
+            <button class="btn btn--ghost" id="result-menu">MAIN MENU</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- LANDSCAPE HINT -->
+      <div id="rotate-hint" class="rotate-hint" aria-hidden="true">
+        <div class="phone-icon"></div>
+        <b>ROTATE YOUR DEVICE</b>
+        <span>STREETLINE 3D rides in landscape.</span>
+      </div>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
