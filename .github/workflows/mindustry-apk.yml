@@ -28,18 +28,34 @@ jobs:
           set -euo pipefail
           mkdir -p vendor
           # Mindustry tag v160.9 and the Arc commit it pins in gradle.properties (archash).
-          # These two tarballs are byte-identical to the source in the Mindustry-160.9.zip attachment.
+          # The Mindustry files are byte-identical to the Mindustry-160.9.zip attachment.
           MIND_SHA=160c049424cf6f5e78b7876b3be70c1ae336b544
           ARC_SHA=2f367c89060e89f743982012fba27c932736b050
           curl -fsSL -o /tmp/mindustry.tar.gz "https://codeload.github.com/Anuken/Mindustry/tar.gz/${MIND_SHA}"
-          echo "93ac5d18c26e285fbeb5dc72cd6713cc168c60b60e6522020c2886ca35d53395  /tmp/mindustry.tar.gz" | sha256sum -c -
           curl -fsSL -o /tmp/arc.tar.gz "https://codeload.github.com/Anuken/Arc/tar.gz/${ARC_SHA}"
-          echo "01d8f547753907c7d9ec8069df1cf47de2907d4f7be6c99a0da67afafbd7b050  /tmp/arc.tar.gz" | sha256sum -c -
           tar xzf /tmp/mindustry.tar.gz -C vendor
           tar xzf /tmp/arc.tar.gz -C vendor
           mv "vendor/Mindustry-${MIND_SHA}" vendor/Mindustry-160.9
           mv "vendor/Arc-${ARC_SHA}" vendor/Arc
           chmod +x vendor/Mindustry-160.9/gradlew
+          # Check that the unpacked files match the source we expect (file tree hash, independent of how the tarball is packed).
+          check_tree() {
+            python3 - "$1" "$2" <<'PY'
+          import hashlib, os, sys
+          root, expected = sys.argv[1], sys.argv[2]
+          lines = []
+          for dp, _, fn in os.walk(root):
+              for f in fn:
+                  p = os.path.join(dp, f)
+                  lines.append(hashlib.sha256(open(p, 'rb').read()).hexdigest() + '  ' + os.path.relpath(p, root))
+          lines.sort(key=lambda l: l.split('  ', 1)[1])
+          got = hashlib.sha256(('\n'.join(lines) + '\n').encode()).hexdigest()
+          print(f'{root}: {len(lines)} files, tree sha256 {got}')
+          sys.exit(0 if got == expected else 1)
+          PY
+          }
+          check_tree vendor/Mindustry-160.9 f41273ac0294839d7f278fef34dbbf44f361173ece9e496f46092e3343e77112
+          check_tree vendor/Arc a9919813dd1742b0d2a71c1ac5439277a3539e804393aeaf53bd72ab5837db5f
           # Lower the Gradle heap to fit the runner, and flag compileSdk 36 for AGP 8.2.2.
           sed -i 's/-Xmx8192m/-Xmx6144m/' vendor/Mindustry-160.9/gradle.properties
           printf '\nandroid.suppressUnsupportedCompileSdk=36\n' >> vendor/Mindustry-160.9/gradle.properties
