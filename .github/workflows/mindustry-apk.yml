@@ -58,6 +58,9 @@ jobs:
           check_tree vendor/Arc a9919813dd1742b0d2a71c1ac5439277a3539e804393aeaf53bd72ab5837db5f
           # Lower the Gradle heap to fit the runner, and flag compileSdk 36 for AGP 8.2.2.
           sed -i 's/-Xmx8192m/-Xmx6144m/' vendor/Mindustry-160.9/gradle.properties
+          # Turn off R8 shrinking for debug only: R8 fails on the missing merged_java_res/base.jar in this setup.
+          sed -i 's/minifyEnabled = true/minifyEnabled = it.name != "debug"/; s/shrinkResources = true/shrinkResources = it.name != "debug"/' vendor/Mindustry-160.9/android/build.gradle
+          grep -n 'minifyEnabled\|shrinkResources' vendor/Mindustry-160.9/android/build.gradle
           printf '\nandroid.suppressUnsupportedCompileSdk=36\n' >> vendor/Mindustry-160.9/gradle.properties
 
       - name: Install Android SDK packages
@@ -89,7 +92,7 @@ jobs:
             echo "== errors =="
             grep -n -i -E "FAILURE|What went wrong|error:|Could not|Caused by|> Task .* FAILED|Exception|wrong|unresolved" /tmp/mindustry-build.log | head -n 100 || true
             echo "== tail =="
-            tail -n 150 /tmp/mindustry-build.log || true
+            tail -n 150 industry-build.log 2>/dev/null || tail -n 150 /tmp/mindustry-build.log || true
           } > apk/mindustry-build-error.txt
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
