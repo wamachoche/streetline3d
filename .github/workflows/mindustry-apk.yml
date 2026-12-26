@@ -1,0 +1,107 @@
+name: Build Mindustry APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/mindustry-apk.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Download Mindustry 160.9 and Arc source
+        run: |
+          set -euo pipefail
+          mkdir -p vendor
+          # Mindustry tag v160.9 and the Arc commit it pins in gradle.properties (archash).
+          # These two tarballs are byte-identical to the source in the Mindustry-160.9.zip attachment.
+          MIND_SHA=160c049424cf6f5e78b7876b3be70c1ae336b544
+          ARC_SHA=2f367c89060e89f743982012fba27c932736b050
+          curl -fsSL -o /tmp/mindustry.tar.gz "https://codeload.github.com/Anuken/Mindustry/tar.gz/${MIND_SHA}"
+          echo "93ac5d18c26e285fbeb5dc72cd6713cc168c60b60e6522020c2886ca35d53395  /tmp/mindustry.tar.gz" | sha256sum -c -
+          curl -fsSL -o /tmp/arc.tar.gz "https://codeload.github.com/Anuken/Arc/tar.gz/${ARC_SHA}"
+          echo "01d8f547753907c7d9ec8069df1cf47de2907d4f7be6c99a0da67afafbd7b050  /tmp/arc.tar.gz" | sha256sum -c -
+          tar xzf /tmp/mindustry.tar.gz -C vendor
+          tar xzf /tmp/arc.tar.gz -C vendor
+          mv "vendor/Mindustry-${MIND_SHA}" vendor/Mindustry-160.9
+          mv "vendor/Arc-${ARC_SHA}" vendor/Arc
+          chmod +x vendor/Mindustry-160.9/gradlew
+          # Lower the Gradle heap to fit the runner, and flag compileSdk 36 for AGP 8.2.2.
+          sed -i 's/-Xmx8192m/-Xmx6144m/' vendor/Mindustry-160.9/gradle.properties
+          printf '\nandroid.suppressUnsupportedCompileSdk=36\n' >> vendor/Mindustry-160.9/gradle.properties
+
+      - name: Install Android SDK packages
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}}"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          SDKM="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKM" ]; then SDKM="$(command -v sdkmanager)"; fi
+          if [ ! -d "$SDK/platforms/android-36" ] || [ ! -d "$SDK/build-tools/36.0.0" ]; then
+            (yes | "$SDKM" --licenses > /dev/null) || true
+            (yes | "$SDKM" "platforms;android-36" "build-tools;36.0.0" "platform-tools") > /dev/null
+          fi
+          ls "$SDK/platforms" "$SDK/build-tools"
+
+      - name: Build debug APK
+        working-directory: vendor/Mindustry-160.9
+        run: ./gradlew android:assembleDebug -Pbuildversion=160.9 --no-daemon --console=plain --stacktrace
+
+      - name: Collect APK
+        run: |
+          set -euo pipefail
+          APK=$(find vendor/Mindustry-160.9/android/build/outputs/apk -name '*.apk' | head -n 1)
+          test -n "$APK"
+          echo "APK=$APK"
+          mkdir -p apk
+          cp "$APK" apk/Mindustry-160.9-debug.apk
+          ls -l apk/Mindustry-160.9-debug.apk
+          sha256sum apk/Mindustry-160.9-debug.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Mindustry-160.9-debug-apk
+          path: apk/Mindustry-160.9-debug.apk
+
+      - name: Commit APK to apk/
+        continue-on-error: true
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add apk/Mindustry-160.9-debug.apk
+          if git diff --cached --quiet; then
+            echo "APK unchanged"
+          else
+            git commit -m "chore: update Mindustry debug APK"
+            git pull --rebase
+            git push
+          fi
+
+      - name: Publish release with APK
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="mindustry-v160.9"
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" apk/Mindustry-160.9-debug.apk --clobber
+          else
+            gh release create "$TAG" apk/Mindustry-160.9-debug.apk \
+              --title "Mindustry 160.9 Android debug APK" \
+              --notes "Debug build of the Mindustry 160.9 source (GPLv3, by Anuken). Built from the official v160.9 source with the pinned Arc library. This is an unofficial test build."
+          fi
