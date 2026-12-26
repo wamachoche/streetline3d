@@ -141,7 +141,7 @@ export function makeFacadeTextures(variant = 0) {
       g.fillStyle = grd; g.fillRect(x, y, w, h);
       // Reflection streak.
       g.fillStyle = 'rgba(190,220,255,0.12)';
-      g.beginPath(); g.moveTo(x, y + h * 0.55); g.lineTo(x + w * 0.55, y); g.lineTo(x + w * 0.8, y); g.closePath(); g.fill();
+      g.beginPath(); g.moveTo(x, y + h * 0.55); g.lineTo(x + w * 0.55, y); g.lineTo(x + w * 0.8, y); g.lineTo(x, y + h * 0.84); g.closePath(); g.fill();
       // Mullions.
       g.fillStyle = 'rgba(8,12,18,0.72)'; g.fillRect(x + w / 2 - 1, y, 2, h); g.fillRect(x, y + h * 0.46, w, 2);
       if (lit) {
@@ -172,7 +172,7 @@ export function makeSignTexture(text, bg = '#ff6a3d', fg = '#0a0d12', sub = '') 
   g.textAlign = 'center'; g.textBaseline = 'middle';
   const size = text.length > 12 ? 60 : 78;
   g.font = `400 ${size}px "Bebas Neue", "Arial Narrow", Impact, sans-serif`;
- g.fillText(text, 256, sub ? 56 : 66);
+  g.fillText(text, 256, sub ? 56 : 66);
   if (sub) {
     g.font = '700 15px Inter, Arial, sans-serif';
     g.fillStyle = 'rgba(10,13,18,0.75)';
@@ -187,7 +187,7 @@ function drawSticker(g, id, cx, cy, s) {
   if (id === 'bolt') {
     g.fillStyle = '#6fe4ff'; g.strokeStyle = outline; g.lineWidth = s * 0.09;
     g.beginPath(); g.moveTo(s * 0.12, -s * 0.62); g.lineTo(-s * 0.42, 0.06 * s); g.lineTo(-s * 0.04, 0.06 * s); g.lineTo(-s * 0.16, s * 0.64); g.lineTo(s * 0.42, -s * 0.1); g.lineTo(s * 0.04, -s * 0.1); g.closePath(); g.fill(); g.stroke();
-  } else if (id === 'star'J {
+  } else if (id === 'star') {
     g.fillStyle = '#ffd166'; g.strokeStyle = outline; g.lineWidth = s * 0.09;
     g.beginPath();
     for (let i = 0; i < 10; i++) { const r = i % 2 ? s * 0.28 : s * 0.6; const a = -Math.PI / 2 + i * Math.PI / 5; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
@@ -205,7 +205,7 @@ function drawSticker(g, id, cx, cy, s) {
   g.restore();
 }
 
-/* * Deck bottom graphic: 256x640, mapped onto the underside plane. */
+/** Deck bottom graphic: 256x640, mapped onto the underside plane. */
 export function makeDeckTexture(designId = 'grip', stickerId = 'bolt') {
   const W = 256, H = 640;
   const c = makeCanvas(W, H);
@@ -276,7 +276,7 @@ export function makeDeckTexture(designId = 'grip', stickerId = 'bolt') {
   g.textAlign = 'center'; g.textBaseline = 'middle';
   const lightDeck = ['sunset', 'chrome', 'stripe'].includes(designId);
   g.fillStyle = lightDeck ? 'rgba(10,13,18,0.88)' : 'rgba(244,239,227,0.92)';
-  g.font = '400 74px "Bebas Neue", "Arial Narrow", Impact, sans-serif`;
+  g.font = '400 74px "Bebas Neue", "Arial Narrow", Impact, sans-serif';
   g.fillText('STREETLINE', 0, -8);
   g.font = '700 14px Inter, Arial, sans-serif';
   g.fillStyle = lightDeck ? 'rgba(10,13,18,0.7)' : 'rgba(216,255,62,0.9)';
@@ -320,7 +320,7 @@ export function makeFloorDecalTexture() {
   g.fillText('H A R B O R   P L A Z A   /   E S T .   2 0 2 6', 512, 362);
   // Direction chevrons.
   g.strokeStyle = 'rgba(244,239,227,0.5)'; g.lineWidth = 8;
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 3; i++) {
     g.beginPath(); g.moveTo(430 + i * 62, 418); g.lineTo(480 + i * 62, 392); g.lineTo(430 + i * 62, 366); g.stroke();
   }
   return finishTexture(c, { wrap: false, srgb: true, name: 'floor-decal' });
@@ -355,7 +355,7 @@ export function makeCorrugatedTexture() {
   const rand = mulberry32(218);
   g.fillStyle = '#7d7f83'; g.fillRect(0, 0, 256, 256);
   for (let x = 0; x < 256; x += 16) {
-    const grd = g.createLineargradient(x, 0, x + 16, 0);
+    const grd = g.createLinearGradient(x, 0, x + 16, 0);
     grd.addColorStop(0, 'rgba(0,0,0,0.24)'); grd.addColorStop(0.4, 'rgba(255,255,255,0.2)'); grd.addColorStop(0.7, 'rgba(255,255,255,0.03)'); grd.addColorStop(1, 'rgba(0,0,0,0.26)');
     g.fillStyle = grd; g.fillRect(x, 0, 16, 256);
   }
