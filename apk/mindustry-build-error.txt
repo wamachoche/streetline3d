@@ -1,0 +1,176 @@
+Mindustry 160.9 debug APK build failed (run 51998428548)
+== errors ==
+148:> Task :android:minifyDebugWithR8 FAILED
+149:ERROR: /home/runner/work/streetline3d/streetline3d/vendor/Mindustry-160.9/android/build/intermediates/merged_java_res/debug/base.jar: R8: com.android.tools.r8.ResourceException: com.android.tools.r8.internal.vc: I/O exception while reading '/home/runner/work/streetline3d/streetline3d/vendor/Mindustry-160.9/android/build/intermediates/merged_java_res/debug/base.jar': /home/runner/work/streetline3d/streetline3d/vendor/Mindustry-160.9/android/build/intermediates/merged_java_res/debug/base.jar
+214:FAILURE: Build failed with an exception.
+216:* What went wrong:
+218:> A failure occurred while executing com.android.build.gradle.internal.tasks.R8Task$R8Runnable
+226:* Exception is:
+227:org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':android:minifyDebugWithR8'.
+229:	at org.gradle.internal.Try$Failure.ifSuccessfulOrElse(Try.java:288)
+237:	at org.gradle.api.internal.tasks.execution.CatchExceptionTaskExecuter.execute(CatchExceptionTaskExecuter.java:36)
+290:	at org.gradle.internal.concurrent.ExecutorPolicy$CatchAndRecordFailures.onExecute(ExecutorPolicy.java:64)
+292:Caused by: org.gradle.workers.internal.DefaultWorkerExecutor$WorkExecutionException: A failure occurred while executing com.android.build.gradle.internal.tasks.R8Task$R8Runnable
+294:	at org.gradle.internal.work.DefaultAsyncWorkTracker.lambda$waitForItemsAndGatherFailures$2(DefaultAsyncWorkTracker.java:130)
+301:	at org.gradle.internal.work.DefaultAsyncWorkTracker.waitForItemsAndGatherFailures(DefaultAsyncWorkTracker.java:126)
+302:	at org.gradle.internal.work.DefaultAsyncWorkTracker.waitForItemsAndGatherFailures(DefaultAsyncWorkTracker.java:92)
+395:Caused by: com.android.tools.r8.CompilationFailedException: Compilation failed to complete, origin: /home/runner/work/streetline3d/streetline3d/vendor/Mindustry-160.9/android/build/intermediates/merged_java_res/debug/base.jar
+435:Caused by: java.nio.file.NoSuchFileException: /home/runner/work/streetline3d/streetline3d/vendor/Mindustry-160.9/android/build/intermediates/merged_java_res/debug/base.jar
+445:	Suppressed: java.lang.RuntimeException: com.android.tools.r8.utils.b: com.android.tools.r8.ResourceException: com.android.tools.r8.internal.vc: I/O exception while reading '/home/runner/work/streetline3d/streetline3d/vendor/Mindustry-160.9/android/build/intermediates/merged_java_res/debug/base.jar': /home/runner/work/streetline3d/streetline3d/vendor/Mindustry-160.9/android/build/intermediates/merged_java_res/debug/base.jar
+489:		at org.gradle.internal.concurrent.ExecutorPolicy$CatchAndRecordFailures.onExecute(ExecutorPolicy.java:64)
+494:	Caused by: com.android.tools.r8.utils.b: com.android.tools.r8.ResourceException: com.android.tools.r8.internal.vc: I/O exception while reading '/home/runner/work/streetline3d/streetline3d/vendor/Mindustry-160.9/android/build/intermediates/merged_java_res/debug/base.jar': /home/runner/work/streetline3d/streetline3d/vendor/Mindustry-160.9/android/build/intermediates/merged_java_res/debug/base.jar
+500:	Caused by: com.android.tools.r8.ResourceException: com.android.tools.r8.internal.vc: I/O exception while reading '/home/runner/work/streetline3d/streetline3d/vendor/Mindustry-160.9/android/build/intermediates/merged_java_res/debug/base.jar': /home/runner/work/streetline3d/streetline3d/vendor/Mindustry-160.9/android/build/intermediates/merged_java_res/debug/base.jar
+505:	Caused by: com.android.tools.r8.internal.vc: I/O exception while reading '/home/runner/work/streetline3d/streetline3d/vendor/Mindustry-160.9/android/build/intermediates/merged_java_res/debug/base.jar': /home/runner/work/streetline3d/streetline3d/vendor/Mindustry-160.9/android/build/intermediates/merged_java_res/debug/base.jar
+507:	Caused by: java.lang.Throwable: [CIRCULAR REFERENCE: java.nio.file.NoSuchFileException: /home/runner/work/streetline3d/streetline3d/vendor/Mindustry-160.9/android/build/intermediates/merged_java_res/debug/base.jar]
+549:		at org.gradle.internal.concurrent.ExecutorPolicy$CatchAndRecordFailures.onExecute(ExecutorPolicy.java:64)
+== tail ==
+	at org.gradle.workers.internal.AbstractWorker$1.call(AbstractWorker.java:41)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:209)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:204)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:66)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:59)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:166)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:59)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.call(DefaultBuildOperationRunner.java:53)
+	at org.gradle.workers.internal.AbstractWorker.executeWrappedInBuildOperation(AbstractWorker.java:41)
+	at org.gradle.workers.internal.NoIsolationWorkerFactory$1.execute(NoIsolationWorkerFactory.java:58)
+	at org.gradle.workers.internal.DefaultWorkerExecutor.lambda$submitWork$0(DefaultWorkerExecutor.java:176)
+	at org.gradle.internal.work.DefaultConditionalExecutionQueue$ExecutionRunner.runExecution(DefaultConditionalExecutionQueue.java:194)
+	at org.gradle.internal.work.DefaultConditionalExecutionQueue$ExecutionRunner.access$700(DefaultConditionalExecutionQueue.java:127)
+	at org.gradle.internal.work.DefaultConditionalExecutionQueue$ExecutionRunner$1.run(DefaultConditionalExecutionQueue.java:169)
+	at org.gradle.internal.Factories$1.create(Factories.java:30)
+	at org.gradle.internal.work.DefaultWorkerLeaseService.lambda$withLocksAcquired$0(DefaultWorkerLeaseService.java:269)
+	at org.gradle.internal.work.ResourceLockStatistics$1.measure(ResourceLockStatistics.java:42)
+	at org.gradle.internal.work.DefaultWorkerLeaseService.withLocksAcquired(DefaultWorkerLeaseService.java:267)
+	at org.gradle.internal.work.DefaultWorkerLeaseService.withLocks(DefaultWorkerLeaseService.java:259)
+	at org.gradle.internal.work.DefaultWorkerLeaseService.runAsWorkerThread(DefaultWorkerLeaseService.java:127)
+	at org.gradle.internal.work.DefaultWorkerLeaseService.runAsWorkerThread(DefaultWorkerLeaseService.java:132)
+	at org.gradle.internal.work.DefaultConditionalExecutionQueue$ExecutionRunner.runBatch(DefaultConditionalExecutionQueue.java:164)
+	at org.gradle.internal.work.DefaultConditionalExecutionQueue$ExecutionRunner.run(DefaultConditionalExecutionQueue.java:133)
+	... 2 more
+Caused by: java.nio.file.NoSuchFileException: /home/runner/work/streetline3d/streetline3d/vendor/Mindustry-160.9/android/build/intermediates/merged_java_res/debug/base.jar
+	at com.android.tools.r8.utils.Y0.a(R8_8.2.47_115170b0e238ab4c8fd3abe4aa31d20c98f8a77f61775e861794cc2d75fbdf13:30)
+	at com.android.tools.r8.utils.ArchiveResourceProvider.accept(R8_8.2.47_115170b0e238ab4c8fd3abe4aa31d20c98f8a77f61775e861794cc2d75fbdf13:2)
+	at com.android.builder.dexing.R8ProgramResourceProvider$getDataResourceProvider$1.accept(r8Tool.kt:482)
+	at com.android.tools.r8.R8Command$Builder.a(R8_8.2.47_115170b0e238ab4c8fd3abe4aa31d20c98f8a77f61775e861794cc2d75fbdf13:61)
+	at com.android.tools.r8.R8Command$Builder.r(R8_8.2.47_115170b0e238ab4c8fd3abe4aa31d20c98f8a77f61775e861794cc2d75fbdf13:40)
+	at com.android.tools.r8.R8Command$Builder.c(R8_8.2.47_115170b0e238ab4c8fd3abe4aa31d20c98f8a77f61775e861794cc2d75fbdf13:1)
+	at com.android.tools.r8.BaseCommand$Builder.a(R8_8.2.47_115170b0e238ab4c8fd3abe4aa31d20c98f8a77f61775e861794cc2d75fbdf13:2)
+	at com.android.tools.r8.utils.S0.a(R8_8.2.47_115170b0e238ab4c8fd3abe4aa31d20c98f8a77f61775e861794cc2d75fbdf13:28)
+	... 35 more
+	Suppressed: java.lang.RuntimeException: com.android.tools.r8.utils.b: com.android.tools.r8.ResourceException: com.android.tools.r8.internal.vc: I/O exception while reading '/home/runner/work/streetline3d/streetline3d/vendor/Mindustry-160.9/android/build/intermediates/merged_java_res/debug/base.jar': /home/runner/work/streetline3d/streetline3d/vendor/Mindustry-160.9/android/build/intermediates/merged_java_res/debug/base.jar
+		at com.android.tools.r8.utils.Q2.a(R8_8.2.47_115170b0e238ab4c8fd3abe4aa31d20c98f8a77f61775e861794cc2d75fbdf13:29)
+		at com.android.tools.r8.shaking.N2$a.b(R8_8.2.47_115170b0e238ab4c8fd3abe4aa31d20c98f8a77f61775e861794cc2d75fbdf13:53)
+		at com.android.tools.r8.shaking.N2$a.a(R8_8.2.47_115170b0e238ab4c8fd3abe4aa31d20c98f8a77f61775e861794cc2d75fbdf13:20)
+		at com.android.tools.r8.R8Command$Builder.r(R8_8.2.47_115170b0e238ab4c8fd3abe4aa31d20c98f8a77f61775e861794cc2d75fbdf13:45)
+		at com.android.tools.r8.R8Command$Builder.c(R8_8.2.47_115170b0e238ab4c8fd3abe4aa31d20c98f8a77f61775e861794cc2d75fbdf13:1)
+		at com.android.tools.r8.BaseCommand$Builder.a(R8_8.2.47_115170b0e238ab4c8fd3abe4aa31d20c98f8a77f61775e861794cc2d75fbdf13:2)
+		at com.android.tools.r8.utils.S0.a(R8_8.2.47_115170b0e238ab4c8fd3abe4aa31d20c98f8a77f61775e861794cc2d75fbdf13:28)
+		at com.android.tools.r8.BaseCommand$Builder.build(R8_8.2.47_115170b0e238ab4c8fd3abe4aa31d20c98f8a77f61775e861794cc2d75fbdf13:2)
+		at com.android.builder.dexing.R8Tool.runR8(r8Tool.kt:335)
+		at com.android.build.gradle.internal.tasks.R8Task$Companion.shrink(R8Task.kt:730)
+		at com.android.build.gradle.internal.tasks.R8Task$R8Runnable.execute(R8Task.kt:806)
+		at org.gradle.workers.internal.DefaultWorkerServer.execute(DefaultWorkerServer.java:68)
+		at org.gradle.workers.internal.NoIsolationWorkerFactory$1$1.create(NoIsolationWorkerFactory.java:64)
+		at org.gradle.workers.internal.NoIsolationWorkerFactory$1$1.create(NoIsolationWorkerFactory.java:61)
+		at org.gradle.internal.classloader.ClassLoaderUtils.executeInClassloader(ClassLoaderUtils.java:102)
+		at org.gradle.workers.internal.NoIsolationWorkerFactory$1.lambda$execute$0(NoIsolationWorkerFactory.java:61)
+		at org.gradle.workers.internal.AbstractWorker$1.call(AbstractWorker.java:44)
+		at org.gradle.workers.internal.AbstractWorker$1.call(AbstractWorker.java:41)
+		at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:209)
+		at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:204)
+		at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:66)
+		at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:59)
+		at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:166)
+		at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:59)
+		at org.gradle.internal.operations.DefaultBuildOperationRunner.call(DefaultBuildOperationRunner.java:53)
+		at org.gradle.workers.internal.AbstractWorker.executeWrappedInBuildOperation(AbstractWorker.java:41)
+		at org.gradle.workers.internal.NoIsolationWorkerFactory$1.execute(NoIsolationWorkerFactory.java:58)
+		at org.gradle.workers.internal.DefaultWorkerExecutor.lambda$submitWork$0(DefaultWorkerExecutor.java:176)
+		at java.base/java.util.concurrent.FutureTask.run(FutureTask.java:264)
+		at org.gradle.internal.work.DefaultConditionalExecutionQueue$ExecutionRunner.runExecution(DefaultConditionalExecutionQueue.java:194)
+		at org.gradle.internal.work.DefaultConditionalExecutionQueue$ExecutionRunner.access$700(DefaultConditionalExecutionQueue.java:127)
+		at org.gradle.internal.work.DefaultConditionalExecutionQueue$ExecutionRunner$1.run(DefaultConditionalExecutionQueue.java:169)
+		at org.gradle.internal.Factories$1.create(Factories.java:30)
+		at org.gradle.internal.work.DefaultWorkerLeaseService.lambda$withLocksAcquired$0(DefaultWorkerLeaseService.java:269)
+		at org.gradle.internal.work.ResourceLockStatistics$1.measure(ResourceLockStatistics.java:42)
+		at org.gradle.internal.work.DefaultWorkerLeaseService.withLocksAcquired(DefaultWorkerLeaseService.java:267)
+		at org.gradle.internal.work.DefaultWorkerLeaseService.withLocks(DefaultWorkerLeaseService.java:259)
+		at org.gradle.internal.work.DefaultWorkerLeaseService.runAsWorkerThread(DefaultWorkerLeaseService.java:127)
+		at org.gradle.internal.work.DefaultWorkerLeaseService.runAsWorkerThread(DefaultWorkerLeaseService.java:132)
+		at org.gradle.internal.work.DefaultConditionalExecutionQueue$ExecutionRunner.runBatch(DefaultConditionalExecutionQueue.java:164)
+		at org.gradle.internal.work.DefaultConditionalExecutionQueue$ExecutionRunner.run(DefaultConditionalExecutionQueue.java:133)
+		at java.base/java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:539)
+		at java.base/java.util.concurrent.FutureTask.run(FutureTask.java:264)
+		at org.gradle.internal.concurrent.ExecutorPolicy$CatchAndRecordFailures.onExecute(ExecutorPolicy.java:64)
+		at org.gradle.internal.concurrent.AbstractManagedExecutor$1.run(AbstractManagedExecutor.java:47)
+		at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1136)
+		at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:635)
+		at java.base/java.lang.Thread.run(Thread.java:840)
+	Caused by: com.android.tools.r8.utils.b: com.android.tools.r8.ResourceException: com.android.tools.r8.internal.vc: I/O exception while reading '/home/runner/work/streetline3d/streetline3d/vendor/Mindustry-160.9/android/build/intermediates/merged_java_res/debug/base.jar': /home/runner/work/streetline3d/streetline3d/vendor/Mindustry-160.9/android/build/intermediates/merged_java_res/debug/base.jar
+		at com.android.tools.r8.utils.Q2.a(R8_8.2.47_115170b0e238ab4c8fd3abe4aa31d20c98f8a77f61775e861794cc2d75fbdf13:21)
+		at com.android.tools.r8.utils.Q2.error(R8_8.2.47_115170b0e238ab4c8fd3abe4aa31d20c98f8a77f61775e861794cc2d75fbdf13:1)
+		at com.android.tools.r8.R8Command$Builder.a(R8_8.2.47_115170b0e238ab4c8fd3abe4aa31d20c98f8a77f61775e861794cc2d75fbdf13:64)
+		at com.android.tools.r8.R8Command$Builder.r(R8_8.2.47_115170b0e238ab4c8fd3abe4aa31d20c98f8a77f61775e861794cc2d75fbdf13:40)
+		... 44 more
+	Caused by: com.android.tools.r8.ResourceException: com.android.tools.r8.internal.vc: I/O exception while reading '/home/runner/work/streetline3d/streetline3d/vendor/Mindustry-160.9/android/build/intermediates/merged_java_res/debug/base.jar': /home/runner/work/streetline3d/streetline3d/vendor/Mindustry-160.9/android/build/intermediates/merged_java_res/debug/base.jar
+		at com.android.tools.r8.utils.ArchiveResourceProvider.accept(R8_8.2.47_115170b0e238ab4c8fd3abe4aa31d20c98f8a77f61775e861794cc2d75fbdf13:39)
+		at com.android.builder.dexing.R8ProgramResourceProvider$getDataResourceProvider$1.accept(r8Tool.kt:482)
+		at com.android.tools.r8.R8Command$Builder.a(R8_8.2.47_115170b0e238ab4c8fd3abe4aa31d20c98f8a77f61775e861794cc2d75fbdf13:61)
+		... 45 more
+	Caused by: com.android.tools.r8.internal.vc: I/O exception while reading '/home/runner/work/streetline3d/streetline3d/vendor/Mindustry-160.9/android/build/intermediates/merged_java_res/debug/base.jar': /home/runner/work/streetline3d/streetline3d/vendor/Mindustry-160.9/android/build/intermediates/merged_java_res/debug/base.jar
+		... 48 more
+	Caused by: java.lang.Throwable: [CIRCULAR REFERENCE: java.nio.file.NoSuchFileException: /home/runner/work/streetline3d/streetline3d/vendor/Mindustry-160.9/android/build/intermediates/merged_java_res/debug/base.jar]
+		at com.android.tools.r8.utils.Y0.a(R8_8.2.47_115170b0e238ab4c8fd3abe4aa31d20c98f8a77f61775e861794cc2d75fbdf13:30)
+		at com.android.tools.r8.utils.ArchiveResourceProvider.accept(R8_8.2.47_115170b0e238ab4c8fd3abe4aa31d20c98f8a77f61775e861794cc2d75fbdf13:2)
+		at com.android.builder.dexing.R8ProgramResourceProvider$getDataResourceProvider$1.accept(r8Tool.kt:482)
+		at com.android.tools.r8.R8Command$Builder.a(R8_8.2.47_115170b0e238ab4c8fd3abe4aa31d20c98f8a77f61775e861794cc2d75fbdf13:61)
+		at com.android.tools.r8.R8Command$Builder.r(R8_8.2.47_115170b0e238ab4c8fd3abe4aa31d20c98f8a77f61775e861794cc2d75fbdf13:40)
+		at com.android.tools.r8.R8Command$Builder.c(R8_8.2.47_115170b0e238ab4c8fd3abe4aa31d20c98f8a77f61775e861794cc2d75fbdf13:1)
+		at com.android.tools.r8.BaseCommand$Builder.a(R8_8.2.47_115170b0e238ab4c8fd3abe4aa31d20c98f8a77f61775e861794cc2d75fbdf13:2)
+		at com.android.tools.r8.utils.S0.a(R8_8.2.47_115170b0e238ab4c8fd3abe4aa31d20c98f8a77f61775e861794cc2d75fbdf13:28)
+		at com.android.tools.r8.BaseCommand$Builder.build(R8_8.2.47_115170b0e238ab4c8fd3abe4aa31d20c98f8a77f61775e861794cc2d75fbdf13:2)
+		at com.android.builder.dexing.R8Tool.runR8(r8Tool.kt:335)
+		at com.android.build.gradle.internal.tasks.R8Task$Companion.shrink(R8Task.kt:730)
+		at com.android.build.gradle.internal.tasks.R8Task$R8Runnable.execute(R8Task.kt:806)
+		at org.gradle.workers.internal.DefaultWorkerServer.execute(DefaultWorkerServer.java:68)
+		at org.gradle.workers.internal.NoIsolationWorkerFactory$1$1.create(NoIsolationWorkerFactory.java:64)
+		at org.gradle.workers.internal.NoIsolationWorkerFactory$1$1.create(NoIsolationWorkerFactory.java:61)
+		at org.gradle.internal.classloader.ClassLoaderUtils.executeInClassloader(ClassLoaderUtils.java:102)
+		at org.gradle.workers.internal.NoIsolationWorkerFactory$1.lambda$execute$0(NoIsolationWorkerFactory.java:61)
+		at org.gradle.workers.internal.AbstractWorker$1.call(AbstractWorker.java:44)
+		at org.gradle.workers.internal.AbstractWorker$1.call(AbstractWorker.java:41)
+		at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:209)
+		at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:204)
+		at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:66)
+		at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:59)
+		at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:166)
+		at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:59)
+		at org.gradle.internal.operations.DefaultBuildOperationRunner.call(DefaultBuildOperationRunner.java:53)
+		at org.gradle.workers.internal.AbstractWorker.executeWrappedInBuildOperation(AbstractWorker.java:41)
+		at org.gradle.workers.internal.NoIsolationWorkerFactory$1.execute(NoIsolationWorkerFactory.java:58)
+		at org.gradle.workers.internal.DefaultWorkerExecutor.lambda$submitWork$0(DefaultWorkerExecutor.java:176)
+		at org.gradle.internal.work.DefaultConditionalExecutionQueue$ExecutionRunner.runExecution(DefaultConditionalExecutionQueue.java:194)
+		at org.gradle.internal.work.DefaultConditionalExecutionQueue$ExecutionRunner.access$700(DefaultConditionalExecutionQueue.java:127)
+		at org.gradle.internal.work.DefaultConditionalExecutionQueue$ExecutionRunner$1.run(DefaultConditionalExecutionQueue.java:169)
+		at org.gradle.internal.Factories$1.create(Factories.java:30)
+		at org.gradle.internal.work.DefaultWorkerLeaseService.lambda$withLocksAcquired$0(DefaultWorkerLeaseService.java:269)
+		at org.gradle.internal.work.ResourceLockStatistics$1.measure(ResourceLockStatistics.java:42)
+		at org.gradle.internal.work.DefaultWorkerLeaseService.withLocksAcquired(DefaultWorkerLeaseService.java:267)
+		at org.gradle.internal.work.DefaultWorkerLeaseService.withLocks(DefaultWorkerLeaseService.java:259)
+		at org.gradle.internal.work.DefaultWorkerLeaseService.runAsWorkerThread(DefaultWorkerLeaseService.java:127)
+		at org.gradle.internal.work.DefaultWorkerLeaseService.runAsWorkerThread(DefaultWorkerLeaseService.java:132)
+		at org.gradle.internal.work.DefaultConditionalExecutionQueue$ExecutionRunner.runBatch(DefaultConditionalExecutionQueue.java:164)
+		at org.gradle.internal.work.DefaultConditionalExecutionQueue$ExecutionRunner.run(DefaultConditionalExecutionQueue.java:133)
+		at org.gradle.internal.concurrent.ExecutorPolicy$CatchAndRecordFailures.onExecute(ExecutorPolicy.java:64)
+		at org.gradle.internal.concurrent.AbstractManagedExecutor$1.run(AbstractManagedExecutor.java:47)
+
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.3.1/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD FAILED in 2m 8s
+67 actionable tasks: 67 executed
