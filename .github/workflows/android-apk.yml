@@ -10,6 +10,7 @@ on:
       - 'prototype/package.json'
       - 'prototype/package-lock.json'
       - 'prototype/vite.config.js'
+      - 'streetline_character_orange_shirt.glb'
       - '.github/workflows/android-apk.yml'
 
 permissions:

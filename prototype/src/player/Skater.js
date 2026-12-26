@@ -2,10 +2,99 @@
 // No canned animation clips: limbs are posed from the live physics state so
 // tricks, carves, manuals, grinds, pushes and bails stay in sync with the board.
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { makeDeckTexture } from '../world/textures.js';
+import characterUrl from '../../../streetline_character_orange_shirt.glb?url';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const lerp = (a, b, t) => a + (b - a) * t;
+
+const HIP_Y = 1.0;
+
+// The imported character GLB is a set of rigid body-part meshes (no skeleton and
+// no clips). It is modelled Z-up and facing +Y at about 2.06 units tall. Each
+// part is hung on the procedural rig bone at these model-space joint positions.
+// The wrapper turns model space into rig space (Y-up, facing -Z), so the pose
+// code below drives the imported character exactly like the built-in rider.
+const CHAR_BONES = {
+  hips: [0, 0, 1.0],
+  torso: [0, 0, 1.07],
+  head: [0, 0, 1.74],
+  armL: [-0.26, 0, 1.5],
+  armR: [0.26, 0, 1.5],
+  elbowL: [-0.34, 0, 1.27],
+  elbowR: [0.34, 0, 1.27],
+  thighL: [-0.12, 0, 1.0],
+  thighR: [0.12, 0, 1.0],
+  kneeL: [-0.125, 0, 0.57],
+  kneeR: [0.125, 0, 0.57]
+};
+
+// Part name -> rig bone. A null bone means the part is skipped (the game builds its own board).
+const CHAR_RULES = [
+  [/^skateboard_/, null],
+  [/^(left|right)_jeans_upper_leg_/, 'thigh'],
+  [/^(left|right)_(jeans_lower_leg_|cuff|shoe)/, 'knee'],
+  [/^(left|right)_(orange_sleeve_|upper_arm_)/, 'arm'],
+  [/^(left|right)_(forearm_|hand|finger|watch_)/, 'elbow'],
+  [/^(orange_graphic_tshirt|shirt_hem|shirt_collar|shirt_print_|chain_link_|cross_pendant_|cream_drape_)/, 'torso'],
+  [/^(head|hair_cap|ear|nose|eye_|eyebrow|mouth)/, 'head']
+];
+
+// The GLB only carries the right-side eye, brow and ear; mirror them for the left.
+const CHAR_MIRROR = new Set(['ear', 'eye_white', 'eye_pupil', 'eyebrow']);
+
+function charBoneKey(bone, side) {
+  if (bone === 'torso' || bone === 'head' || bone === 'hips') return bone;
+  return bone + side;
+}
+
+// Which locker colour recolours this part. null keeps the model's own colour.
+function charLookKey(name) {
+  if (/^(orange_graphic_tshirt|shirt_hem|shirt_collar)/.test(name) || /_orange_sleeve_/.test(name)) return 'shirt';
+  if (/jeans_/.test(name)) return 'pants';
+  if (/^ear/.test(name)) return 'ear';
+  if (/^(neck|head|nose)$/.test(name) || /_(upper_arm|forearm|hand|finger)/.test(name)) return 'skin';
+  return null;
+}
+
+function mirrorGeometryX(src) {
+  const geo = src.clone();
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) pos.setX(i, -pos.getX(i));
+  const idx = geo.index;
+  if (idx) {
+    for (let i = 0; i < idx.count; i += 3) {
+      const b = idx.getX(i + 1);
+      idx.setX(i + 1, idx.getX(i + 2));
+      idx.setX(i + 2, b);
+    }
+    idx.needsUpdate = true;
+  } else {
+    for (const attr of Object.values(geo.attributes)) {
+      for (let i = 0; i + 2 < attr.count; i += 3) {
+        for (let k = 0; k < attr.itemSize; k++) {
+          const a = attr.getComponent(i + 1, k);
+          attr.setComponent(i + 1, k, attr.getComponent(i + 2, k));
+          attr.setComponent(i + 2, k, a);
+        }
+      }
+    }
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
+let charGltfPromise = null;
+function loadCharacterGltf() {
+  if (!charGltfPromise) {
+    charGltfPromise = new GLTFLoader().loadAsync(characterUrl).catch((err) => {
+      console.warn('[STREETLINE] Character model failed to load; using the built-in rider.', err);
+      return null;
+    });
+  }
+  return charGltfPromise;
+}
 
 function roundedDeckShape(w, l, r) {
   const s = new THREE.Shape();
@@ -38,11 +127,21 @@ export class Skater {
     this.wheelSpin = 0;
     this.bodyLean = 0;
     this.materials = {};
+    this._charParts = [];
+    this._charHair = null;
+    this._charReady = false;
+    this._fallback = false;
+    this._procBody = [];
 
     this._buildBoard();
     this._buildRider();
     this.applyLook(look);
     this.root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = true; } });
+    loadCharacterGltf().then((gltf) => {
+      if (gltf && this._attachCharacter(gltf)) return;
+      this._showProcRider();
+      this.applyLook(this.look);
+    });
   }
 
   // ------------------------------------------------------------ BOARD
@@ -123,7 +222,7 @@ export class Skater {
 
     // Hips + legs.
     const hips = new THREE.Group();
-    hips.position.y = 0.97;
+    hips.position.y = HIP_Y;
     rider.add(hips);
     this.hips = hips;
     const pelvis = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.2, 0.25), this.pantsMat);
@@ -138,12 +237,12 @@ export class Skater {
     const soleGeo = new THREE.BoxGeometry(0.21, 0.032, 0.37);
     const makeLeg = (x, z) => {
       const thigh = new THREE.Group();
-      thigh.position.set(x, -0.03, z);
+      thigh.position.set(x, 0, z);
       hips.add(thigh);
       const upper = new THREE.Mesh(upperGeo, this.pantsMat);
       thigh.add(upper);
       const knee = new THREE.Group();
-      knee.position.y = -0.44;
+      knee.position.y = -0.43;
       thigh.add(knee);
       const lower = new THREE.Mesh(lowerGeo, this.pantsMat);
       knee.add(lower);
@@ -159,12 +258,12 @@ export class Skater {
       knee.add(lace);
       return { thigh, knee };
     };
-    this.legL = makeLeg(-0.125, -0.06);
-    this.legR = makeLeg(0.125, 0.1);
+    this.legL = makeLeg(-0.115, -0.06);
+    this.legR = makeLeg(0.115, 0.1);
 
     // Torso.
     const torso = new THREE.Group();
-    torso.position.set(0, 0.1, 0);
+    torso.position.set(0, 0.07, 0);
     hips.add(torso);
     this.torso = torso;
     const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.205, 0.31, 6, 12), this.hoodieMat);
@@ -196,11 +295,12 @@ export class Skater {
     const handGeo = new THREE.SphereGeometry(0.072, 10, 8);
     const makeArm = (side) => {
       const shoulder = new THREE.Group();
-      shoulder.position.set(side * 0.265, 0.52, 0);
+      shoulder.position.set(side * 0.26, 0.43, 0);
       torso.add(shoulder);
       shoulder.add(new THREE.Mesh(armUpperGeo, this.hoodieMat));
       const elbow = new THREE.Group();
-      elbow.position.y = -0.32;
+      // The imported arms hang in a slight A-pose, so the elbow sits a little outward.
+      elbow.position.set(side * 0.08, -0.23, 0);
       shoulder.add(elbow);
       elbow.add(new THREE.Mesh(armLowerGeo, this.hoodieMat));
       const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.066, 0.05, 10), this.hoodieMat);
@@ -216,7 +316,7 @@ export class Skater {
 
     // Neck + head.
     const headGroup = new THREE.Group();
-    headGroup.position.set(0, 0.62, 0);
+    headGroup.position.set(0, 0.67, 0);
     torso.add(headGroup);
     this.headGroup = headGroup;
     const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.075, 0.12, 10), this.skinMat);
@@ -257,7 +357,8 @@ export class Skater {
     headGroup.add(this.hair);
 
     this.capGroup = new THREE.Group();
-    this.capGroup.position.y = 0.19;
+    this.capGroup.position.y = 0.2;
+    this.capGroup.scale.setScalar(0.74);
     const capDome = new THREE.Mesh(new THREE.SphereGeometry(0.188, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), this.hatMat);
     this.capGroup.add(capDome);
     const brim = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.028, 0.19), this.hatMat);
@@ -270,7 +371,8 @@ export class Skater {
     headGroup.add(this.capGroup);
 
     this.beanieGroup = new THREE.Group();
-    this.beanieGroup.position.y = 0.19;
+    this.beanieGroup.position.y = 0.2;
+    this.beanieGroup.scale.setScalar(0.74);
     const beanieDome = new THREE.Mesh(new THREE.SphereGeometry(0.192, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.58), this.hatMat);
     this.beanieGroup.add(beanieDome);
     const fold = new THREE.Mesh(new THREE.CylinderGeometry(0.196, 0.196, 0.075, 20), this.hatMat);
@@ -279,6 +381,143 @@ export class Skater {
     headGroup.add(this.beanieGroup);
 
     this.hatMats = [this.hatMat];
+
+    // The imported character replaces the built-in body meshes. They are kept
+    // hidden only as a fallback in case the model cannot be loaded.
+    const hatMeshes = new Set();
+    for (const g of [this.capGroup, this.beanieGroup]) g.traverse((o) => { if (o.isMesh) hatMeshes.add(o); });
+    this._procBody = [];
+    rider.traverse((o) => {
+      if (o.isMesh && !hatMeshes.has(o)) { o.visible = false; this._procBody.push(o); }
+    });
+  }
+
+  // ------------------------------------------------------------ IMPORTED CHARACTER
+  _attachCharacter(gltf) {
+    if (this._charReady) return true;
+    const scene = gltf.scene || (gltf.scenes && gltf.scenes[0]);
+    if (!scene) return false;
+
+    const bones = {
+      hips: this.hips,
+      torso: this.torso,
+      head: this.headGroup,
+      armL: this.armL.shoulder,
+      armR: this.armR.shoulder,
+      elbowL: this.armL.elbow,
+      elbowR: this.armR.elbow,
+      thighL: this.legL.thigh,
+      thighR: this.legR.thigh,
+      kneeL: this.legL.knee,
+      kneeR: this.legR.knee
+    };
+    const holders = {};
+    const holderFor = (key) => {
+      if (!holders[key]) {
+        const j = CHAR_BONES[key];
+        // Model space (Z up, +Y front) -> rig space (Y up, -Z front).
+        const space = new THREE.Group();
+        space.rotation.x = -Math.PI / 2;
+        const holder = new THREE.Group();
+        holder.position.set(-j[0], -j[1], -j[2]);
+        space.add(holder);
+        bones[key].add(space);
+        holders[key] = holder;
+      }
+      return holders[key];
+    };
+
+    // One material clone per (source material, locker colour slot).
+    const mats = new Map();
+    const matFor = (src, lookKey) => {
+      const k = src.uuid + '|' + lookKey;
+      if (!mats.has(k)) mats.set(k, src.clone());
+      return mats.get(k);
+    };
+
+    const srcMeshes = [];
+    scene.traverse((o) => { if (o.isMesh) srcMeshes.push(o); });
+    const normalsDone = new Set();
+    const parts = [];
+
+    for (const src of srcMeshes) {
+      const name = src.name || '';
+      const rule = CHAR_RULES.find(([re]) => re.test(name));
+      if (!rule || rule[1] === null) continue; // board parts are skipped
+      const side = name.startsWith('left_') ? 'L' : name.startsWith('right_') ? 'R' : '';
+      const key = charBoneKey(rule[1], side);
+      if (!bones[key]) continue;
+      const holder = holderFor(key);
+      const lookKey = charLookKey(name);
+      const geo = src.geometry;
+      if (geo && !geo.attributes.normal && !normalsDone.has(geo)) {
+        geo.computeVertexNormals(); // the GLB stores positions only
+        normalsDone.add(geo);
+      }
+      const mat = Array.isArray(src.material)
+        ? src.material.map((m) => matFor(m, lookKey))
+        : matFor(src.material, lookKey);
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.name = name;
+      mesh.castShadow = true;
+      holder.add(mesh);
+      parts.push({ mesh, lookKey });
+      if (CHAR_MIRROR.has(name)) {
+        const twin = new THREE.Mesh(mirrorGeometryX(geo), mat);
+        twin.name = name + '_L';
+        twin.castShadow = true;
+        holder.add(twin);
+      }
+    }
+    if (!parts.length) return false;
+
+    // The source model's tee is a cone that stops at the chest, while its hem
+    // ring floats at the hips with nothing between them. Close that gap with a
+    // short tube that matches the cone base and the hem ring.
+    const shirtPart = parts.find((p) => p.mesh.name === 'orange_graphic_tshirt_body');
+    if (shirtPart) {
+      const tubeGeo = new THREE.CylinderGeometry(0.246, 0.238, 0.265, 24, 1, true);
+      tubeGeo.rotateX(Math.PI / 2);
+      tubeGeo.translate(0, 0, 1.2075);
+      const tube = new THREE.Mesh(tubeGeo, shirtPart.mesh.material);
+      tube.name = 'shirt_waist_fill';
+      tube.castShadow = true;
+      holderFor('torso').add(tube);
+      parts.push({ mesh: tube, lookKey: 'shirt' });
+    }
+
+    this._charParts = parts;
+    this._charHair = parts.find((p) => p.mesh.name === 'hair_cap')?.mesh || null;
+    this._charReady = true;
+    this._fallback = false;
+    this.applyLook(this.look);
+    return true;
+  }
+
+  _showProcRider() {
+    this._fallback = true;
+    for (const m of this._procBody) m.visible = true;
+    // Built-in head is larger than the imported one; restore the hat fit.
+    this.capGroup.scale.setScalar(1);
+    this.beanieGroup.scale.setScalar(1);
+    this.capGroup.position.y = 0.19;
+    this.beanieGroup.position.y = 0.19;
+  }
+
+  _applyCharLook() {
+    const look = this.look;
+    for (const p of this._charParts) {
+      const mat = p.mesh.material;
+      if (!mat || !mat.color) continue;
+      if (p.lookKey === 'shirt') mat.color.set(look.hoodie);
+      else if (p.lookKey === 'pants') mat.color.set(look.pants);
+      else if (p.lookKey === 'skin') mat.color.set(look.skin);
+      else if (p.lookKey === 'ear') mat.color.set(look.skin).multiplyScalar(0.86);
+    }
+    if (this._charHair) {
+      const hat = look.hat;
+      this._charHair.visible = !(hat && (hat.type === 'cap' || hat.type === 'beanie'));
+    }
   }
 
   // ------------------------------------------------------------ LOOK
@@ -296,8 +535,9 @@ export class Skater {
     const hat = look.hat;
     this.capGroup.visible = Boolean(hat && hat.type === 'cap');
     this.beanieGroup.visible = Boolean(hat && hat.type === 'beanie');
-    this.hair.visible = !(hat && hat.type === 'beanie');
+    this.hair.visible = this._fallback && !(hat && hat.type === 'beanie');
     if (hat) this.hatMat.color.set(hat.color);
+    this._applyCharLook();
   }
 
   // ------------------------------------------------------------ POSE
@@ -342,7 +582,7 @@ export class Skater {
       this.armR.shoulder.rotation.z = 0.9 + Math.cos(w) * 0.3;
       this.torso.rotation.x = -0.2 + Math.sin(w) * 0.1;
       this.torso.rotation.z = Math.sin(w) * 0.08;
-      this.hips.position.y = 0.84;
+      this.hips.position.y = HIP_Y - 0.13;
       this.rider.rotation.z = 0;
       return;
     }
@@ -388,7 +628,7 @@ export class Skater {
     this.legR.knee.rotation.x = kneeR;
     this.legL.thigh.rotation.z = -0.06;
     this.legR.thigh.rotation.z = 0.06;
-    this.hips.position.y = 0.97 - c * 0.16;
+    this.hips.position.y = HIP_Y - c * 0.16;
     this.hips.position.x = pushShift * 0.65;
     this.rider.position.x = pushShift;
 
