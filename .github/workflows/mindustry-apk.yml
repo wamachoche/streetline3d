@@ -76,7 +76,27 @@ jobs:
 
       - name: Build debug APK
         working-directory: vendor/Mindustry-160.9
-        run: ./gradlew android:assembleDebug -Pbuildversion=160.9 --no-daemon --console=plain --stacktrace
+        run: |
+          set -o pipefail
+          ./gradlew android:assembleDebug -Pbuildversion=160.9 --no-daemon --console=plain --stacktrace 2>&1 | tee /tmp/mindustry-build.log
+
+      - name: Save build error log to repo
+        if: failure()
+        continue-on-error: true
+        run: |
+          {
+            echo "Mindustry 160.9 debug APK build failed (run ${{ github.run_id }})"
+            echo "== errors =="
+            grep -n -i -E "FAILURE|What went wrong|error:|Could not|Caused by|> Task .* FAILED|Exception|wrong|unresolved" /tmp/mindustry-build.log | head -n 100 || true
+            echo "== tail =="
+            tail -n 150 /tmp/mindustry-build.log || true
+          } > apk/mindustry-build-error.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add apk/mindustry-build-error.txt
+          git commit -m "chore: record Mindustry build error log" || exit 0
+          git pull --rebase
+          git push
 
       - name: Collect APK
         run: |
