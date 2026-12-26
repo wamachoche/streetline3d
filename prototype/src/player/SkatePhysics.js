@@ -53,6 +53,7 @@ export class SkatePhysics {
     this.reset({ x: 0, z: 31.5, yaw: 0 });
   }
 
+  // ------------------------------------------------------------ lifecycle
   reset(start = { x: 0, z: 31.5, yaw: 0 }) {
     this.x = start.x; this.z = start.z; this.yaw = start.yaw || 0;
     const gi = this.world.getGroundInfo(this.x, this.z);
@@ -83,9 +84,12 @@ export class SkatePhysics {
   }
 
   queue(action) {
+    // Actions are buffered briefly so a flip pressed just before take-off or a
+    // grind pressed just before touching a rail still registers.
     if (action) this.buffer[action] = 0.16;
   }
 
+  // ------------------------------------------------------------ helpers
   _alignError(angle, period = TAU) {
     const m = ((angle % period) + period) % period;
     return Math.min(m, period - m);
@@ -147,6 +151,7 @@ export class SkatePhysics {
     this.hooks.onRespawn?.(this);
   }
 
+  // ------------------------------------------------------------ main step
   step(dt, elapsed = this.elapsed + dt) {
     this.elapsed = elapsed;
     this.justLanded = false;
@@ -161,6 +166,7 @@ export class SkatePhysics {
       return;
     }
 
+    // Cooldowns let a skater pop off a rail and not instantly re-lock to it.
     for (const [id, t] of this.railCooldown) {
       if (t - dt <= 0) this.railCooldown.delete(id);
       else this.railCooldown.set(id, t - dt);
@@ -176,6 +182,7 @@ export class SkatePhysics {
       return;
     }
 
+    // Ollie gets first look at the buffer.
     if (this.grounded && this.buffer.ollie > 0) {
       this._endManual();
       this._ollie();
@@ -222,12 +229,14 @@ export class SkatePhysics {
     this.boardYaw += (this.targetYaw - this.boardYaw) * ky;
   }
 
+  // ------------------------------------------------------------ ground
   _stepGround(dt) {
     const held = this.controls.held;
     const steer = this.controls.steer;
     const throttle = this.controls.throttle;
     const gi = this.groundInfo || this.world.getGroundInfo(this.x, this.z);
 
+    // Push, brake and reverse. A manual coasts; throttle only chooses nose/tail.
     if (this.manual) {
       this.pushing = false;
     } else if (throttle > 0.08) {
@@ -249,6 +258,8 @@ export class SkatePhysics {
       this.pushing = false;
     }
 
+    // Gravity along the slope. Energy-style scaling keeps ramps from feeling
+    // like they inject speed when climbing.
     if (gi.ramp) {
       const gx = -gi.nx / gi.ny, gz = -gi.nz / gi.ny;
       const fx0 = -Math.sin(this.yaw), fz0 = -Math.cos(this.yaw);
@@ -257,12 +268,14 @@ export class SkatePhysics {
       this.speed += aFwd * dt;
     }
 
+    // Rolling resistance and aero drag (also stabilise downhill coasting).
     if (!this.pushing && !held.brake) {
       const drag = PHYS.ROLL_FRICTION + Math.abs(this.speed) * PHYS.DRAG * Math.abs(this.speed);
       this.speed = moveToward(this.speed, 0, drag * dt);
     }
     this.speed = clamp(this.speed, -8, PHYS.MAX_SPEED);
 
+    // Steering. Tight at low speed, wider at high speed. Powerslides turn faster.
     const speedNorm = clamp(Math.abs(this.speed) / PHYS.MAX_PUSH_SPEED, 0, 1);
     const turnRate = lerp(2.35, 1.45, speedNorm);
     const pivot = Math.abs(this.speed) < 0.25 ? (throttle > 0.2 ? 0.85 : 0.0) : 1;
@@ -277,6 +290,7 @@ export class SkatePhysics {
     let nx = this.x + fx * this.speed * dt;
     let nz = this.z + fz * this.speed * dt;
 
+    // Soft arena bounds.
     const b = this.world.bounds || { minX: -28.5, maxX: 28.5, minZ: -42, maxZ: 48.5 };
     if (nx < b.minX) { nx = b.minX; this.speed *= 0.72; }
     if (nx > b.maxX) { nx = b.maxX; this.speed *= 0.72; }
@@ -285,6 +299,8 @@ export class SkatePhysics {
 
     let ng = this.world.getGroundInfo(nx, nz);
 
+    // Ramps and platforms have vertical side faces. If the next ground is too
+    // high to step onto, slide along whichever axis is open, or stop.
     if (ng.h > this.y + PHYS.STEP_HEIGHT) {
       const gxInfo = this.world.getGroundInfo(nx, this.z);
       const gzInfo = this.world.getGroundInfo(this.x, nz);
@@ -298,6 +314,7 @@ export class SkatePhysics {
     }
 
     if (ng.h >= this.y - 0.3) {
+      // Stick to the surface.
       const climb = (ng.h - this.y) / dt;
       this.x = nx; this.z = nz; this.y = ng.h;
       this.groundInfo = ng; this.ramp = ng.ramp;
@@ -305,6 +322,7 @@ export class SkatePhysics {
       this.grounded = true;
       this.vx = fx * this.speed; this.vz = fz * this.speed;
 
+      // Remember a clean, flat spot to recover to after a bail.
       if (!ng.ramp) {
         this.safeTimer += dt;
         if (this.safeTimer > 0.8 && Math.abs(this.speed) > 0.7) {
@@ -313,10 +331,13 @@ export class SkatePhysics {
         }
       }
     } else {
+      // Left the top of a ramp or a drop. Keep the climb rate as launch speed.
       this.x = nx; this.z = nz;
       this.grounded = false; this.ramp = null; this.groundInfo = null;
       this.airTime = 0; this.airYaw = 0; this.pushing = false;
       this.vx = fx * this.speed; this.vz = fz * this.speed;
+      // this.vy holds the climb rate from the previous grounded step. Leaving
+      // a ramp lip adds a pop so there is enough air for flips and 360 spins.
       if (gi.ramp && gi.ramp.type !== 'flat' && this.vy > 0.3) {
         const run = clamp(Math.abs(this.speed) / PHYS.MAX_PUSH_SPEED, 0.4, 1.3);
         const basePop = gi.ramp.type === 'quarter' ? PHYS.RAMP_POP_QUARTER : PHYS.RAMP_POP_WEDGE;
@@ -339,10 +360,12 @@ export class SkatePhysics {
     this.hooks.onOllie?.(this.vy);
   }
 
+  // ------------------------------------------------------------ manual
   _stepManual(dt) {
     this.manualTime += dt;
     const steer = this.controls.steer;
     const t = this.elapsed;
+    // A slow wandering balance that the player corrects with steering.
     const drift = Math.sin(t * 1.7 + this.manualTime * 0.6) * 0.3 + Math.sin(t * 4.1) * 0.18;
     this.manualBalance += (drift - this.manualBalance * 0.5 + steer * 1.85) * dt;
     if (Math.abs(this.manualBalance) > 1) {
@@ -365,10 +388,12 @@ export class SkatePhysics {
     if (this.grounded && this.entries.length) this._bank();
   }
 
+  // ------------------------------------------------------------ air
   _stepAir(dt) {
     this.airTime += dt;
     const held = this.controls.held;
 
+    // Flips and shove-its.
     for (const key of ['kickflip', 'heelflip', 'shove', 'shove360']) {
       if (!this.buffer[key]) continue;
       if (this._flipIdle()) {
@@ -380,6 +405,7 @@ export class SkatePhysics {
       }
     }
 
+    // Spin controls.
     const spin = (held.spinL ? 1 : 0) - (held.spinR ? 1 : 0);
     if (spin !== 0) {
       const dy = spin * PHYS.SPIN_RATE * dt;
@@ -387,6 +413,7 @@ export class SkatePhysics {
       this.airYaw += dy;
     }
 
+    // Gravity and integration.
     this.vy -= PHYS.GRAVITY * dt;
     this.x += this.vx * dt;
     this.z += this.vz * dt;
@@ -399,9 +426,12 @@ export class SkatePhysics {
     this.speed = Math.hypot(this.vx, this.vz);
     this.pushing = false;
 
+    // Try to lock onto a rail before checking ground. A pressed GRIND widens
+    // the catch window (magnet); otherwise the trucks catch on the way down.
     if (this._tryGrindCatch(false)) return;
     if (this.buffer.grind && this._tryGrindCatch(true)) return;
 
+    // Landing.
     const gi = this.world.getGroundInfo(this.x, this.z);
     if (this.y <= gi.h + 0.02 && this.vy <= 0.1 && this.airTime > 0.045) {
       this._land(gi);
@@ -416,6 +446,8 @@ export class SkatePhysics {
     const airTime = this.airTime;
     const impact = -this.vy;
     const rollErr = this._alignError(this.boardRoll, TAU);
+    // A deck is symmetric nose-to-tail, so a completed 180 shove-it (yaw = π)
+    // is a valid landing. Measure yaw error in 180-degree steps.
     const yawErr = this._alignError(this.boardYaw, Math.PI);
 
     if (airTime > 0.12 && (rollErr > PHYS.LANDING_ROLL_TOLERANCE || yawErr > PHYS.LANDING_YAW_TOLERANCE)) {
@@ -423,6 +455,7 @@ export class SkatePhysics {
       return;
     }
 
+    // A spin only counts if the skater comes around close to a 180 step.
     let spinEntry = null;
     const spin = this.airYaw;
     const steps = Math.round(Math.abs(spin) / Math.PI);
@@ -434,6 +467,8 @@ export class SkatePhysics {
       spinEntry = this._registerEntry(`spin${deg}`, `${dir} ${deg}`, base);
     }
 
+    // Re-project velocity onto the new heading. Spinning to fakie keeps most
+    // of the speed; landing sideways loses it.
     const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw);
     this.speed = this.vx * fx + this.vz * fz;
 
@@ -447,7 +482,9 @@ export class SkatePhysics {
     this.hooks.onLand?.({ airTime, impact, speed: this.speed, spinEntry, x: this.x, y: this.y, z: this.z });
   }
 
+  // ------------------------------------------------------------ grind
   _tryGrindCatch(magnet) {
+    const held = this.controls.held;
     const rollErr = this._alignError(this.boardRoll, TAU);
     const yawErr = this._alignError(this.boardYaw, Math.PI);
     if (rollErr > 0.4 || yawErr > 0.4) return false;
@@ -464,7 +501,7 @@ export class SkatePhysics {
       const cz = rail.a.z + rail.dirXZ.y * rail.lengthXZ * t;
       const horiz = Math.hypot(this.x - cx, this.z - cz);
       const railY = rail.yAt(t);
-      const targetY = railY - 0.1;
+      const targetY = railY - 0.1; // root sits 0.1 m below the rail top
       const dy = this.y - targetY;
       if (magnet) {
         if (horiz > PHYS.GRIND_MAGNET_DIST || dy < -0.35 || dy > 0.95) continue;
@@ -509,11 +546,14 @@ export class SkatePhysics {
   _stepGrind(dt) {
     const g = this.grind;
     const rail = g.rail;
+    const held = this.controls.held;
     g.time += dt;
     g.t += g.dir * g.speed * dt / rail.lengthXZ;
 
+    // Slow down slightly; grinds should not feel like a free speed boost.
     g.speed = moveToward(g.speed, 2.2, 0.5 * dt);
 
+    // Balance: steer against the drift to stay on.
     const t = this.elapsed;
     const noise = Math.sin(t * 2.2 + g.balanceSeed) * 0.46 + Math.sin(t * 5.1 + g.balanceSeed * 1.6) * 0.2;
     g.balance += (noise - g.balance * 0.56 + this.controls.steer * 1.8) * dt;
@@ -561,6 +601,7 @@ export class SkatePhysics {
     this.hooks.onGrindEnd?.({ duration: g.time, rail: g.rail, boardslide: g.boardslide, points: g.entry.points, popped });
   }
 
+  // ------------------------------------------------------------ HUD helpers
   get pendingPoints() {
     return this.entries.reduce((sum, e) => sum + e.points, 0);
   }
