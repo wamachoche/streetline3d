@@ -1,3 +1,12 @@
 node_modules/
 dist/
 test-shots/
+
+# Android build output and generated files
+android/build/
+android/res/mipmap-mdpi/
+android/res/mipmap-hdpi/
+android/res/mipmap-xhdpi/
+android/res/mipmap-xxhdpi/
+android/res/mipmap-xxxhdpi/
+android/*.idsig
