@@ -112,6 +112,14 @@ jobs:
           fi
           ls "$SDK/platforms" "$SDK/build-tools"
 
+      - name: Pack sprites
+        working-directory: vendor/Mindustry-160.9
+        run: |
+          set -o pipefail
+          # The app needs the packed sprite atlases in core/assets/sprites.
+          # Run the packer first, so the atlases exist when the app assets are merged.
+          ./gradlew :tools:pack -Pbuildversion=160.9 --no-daemon --console=plain 2>&1 | tee /tmp/mindustry-build.log
+
       - name: Build release APK
         working-directory: vendor/Mindustry-160.9
         run: |
@@ -128,7 +136,7 @@ jobs:
         continue-on-error: true
         run: |
           {
-            echo "Mindustry 160.9 APK build failed (run ${{ github.run_id }})"
+            echo "Mindustry 160.9 debug APK build failed (run ${{ github.run_id }})"
             echo "== errors =="
             grep -n -i -E "FAILURE|What went wrong|error:|Could not|Caused by|> Task .* FAILED|Exception|wrong|unresolved" /tmp/mindustry-build.log | head -n 100 || true
             echo "== tail =="
@@ -147,6 +155,8 @@ jobs:
           APK=$(find vendor/Mindustry-160.9/android/build/outputs/apk/release -name '*.apk' | head -n 1)
           test -n "$APK"
           echo "APK=$APK"
+          unzip -l "$APK" | grep -q 'assets/sprites/sprites.aatls'
+          unzip -l "$APK" | grep -q 'assets/sprites/block_colors.png'
           mkdir -p apk
           cp "$APK" apk/wamachoche.apk
           ls -l apk/wamachoche.apk
