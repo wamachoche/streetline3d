@@ -78,6 +78,32 @@ jobs:
           rm -f "$RES"/mipmap-*/ic_launcher*.webp "$RES"/mipmap-*/ic_launcher*.xml
           cp -r branding/res/. "$RES/"
           find "$RES" -name 'ic_launcher*' | sort
+          # Install as its own app: new package id, fixed version code, fixed test key.
+          # The new id never conflicts with an installed Mindustry; the fixed key lets
+          # later wamachoche builds install over older ones.
+          BUILD=vendor/Mindustry-160.9/android/build.gradle
+          sed -i 's/applicationId "io.anuke.mindustry"/applicationId "com.wamachoche.game"/' "$BUILD"
+          sed -i 's/versionCode = vcode/versionCode = 1609/' "$BUILD"
+          grep -n 'applicationId\|versionCode = ' "$BUILD"
+          base64 -d branding/wamachoche-signing.p12.b64 > vendor/Mindustry-160.9/android/wamachoche-signing.p12
+          cat >> "$BUILD" <<'GRADLE'
+
+          android{
+              signingConfigs{
+                  debug{
+                      storeFile file("wamachoche-signing.p12")
+                      storePassword "wamachoche"
+                      keyAlias "wamachoche"
+                      keyPassword "wamachoche"
+                  }
+              }
+              buildTypes{
+                  debug{
+                      signingConfig signingConfigs.debug
+                  }
+              }
+          }
+          GRADLE
 
       - name: Install Android SDK packages
         run: |
