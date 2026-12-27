@@ -5,7 +5,8 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { SsrPass } from './SsrPass.js';
+import { VolumetricFogPass } from './VolumetricFogPass.js';
 
 import { SaveStore } from './SaveStore.js';
 import { Progression } from './Progression.js';
@@ -55,16 +56,14 @@ export class Game {
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(Number(this.settings.cameraFov) || 62, 16 / 9, 0.1, 700);
 
-    // Image-based reflections for metal rails/trucks. Generated locally.
-    try {
-      const pmrem = new THREE.PMREMGenerator(this.renderer);
-      const envRT = pmrem.fromScene(new RoomEnvironment(), 0.04);
-      this.scene.environment = envRT.texture;
-      this.scene.environmentIntensity = 0.32;
-      pmrem.dispose();
-    } catch (err) {
-      console.warn('[STREETLINE] Environment reflections unavailable:', err);
-    }
+    // Image-based global illumination: the world's sky dome is baked into a
+    // PMREM probe after the world is built (see _refreshEnvironment).
+    this._pmrem = null;
+    this._envRT = null;
+    this._lastEnvRefresh = 0;
+    this.ssrPass = null;
+    this.bloomPass = null;
+    this.fogPass = null;
 
     // ---------- persistent state + services
     this.elapsed = 0;
@@ -81,8 +80,8 @@ export class Game {
     this.shake = 0;
     this.camSnap = true;
     this.camYaw = 0;
-    this.camPos = new THREE.Vector3(10, 5.5, 29);
-    this.camLook = new THREE.Vector3(0, 2.2, 7);
+    this.camPos = new THREE.Vector3(12, 6.4, 20);
+    this.camLook = new THREE.Vector3(0, 1.2, 0.5);
     this._size = { w: 1, h: 1 };
     this._tmpVec = new THREE.Vector3();
 
@@ -107,6 +106,7 @@ export class Game {
     this.progression.evaluateAchievements();
 
     this.world = new World(this, this.scene, this.settings);
+    this._refreshEnvironment();
     this.skater = new Skater(getLook(this.save));
     this.scene.add(this.skater.root);
     this.dust = new DustSystem(this.scene, this.world.tex.glow);
@@ -166,15 +166,50 @@ export class Game {
     this._setupComposer();
   }
 
+  /** Bakes the live sky/ground into the image-based GI probe (PMREM). */
+  _refreshEnvironment() {
+    try {
+      if (!this._pmrem) this._pmrem = new THREE.PMREMGenerator(this.renderer);
+      const next = this._pmrem.fromScene(this.world.envScene, 0.035, 0.1, 200);
+      if (this._envRT) this._envRT.dispose();
+      this._envRT = next;
+      this.scene.environment = next.texture;
+      this.scene.environmentIntensity = 0.8;
+      this._lastEnvRefresh = this.elapsed;
+    } catch (err) {
+      console.warn('[STREETLINE] Environment probe unavailable:', err);
+    }
+  }
+
   _setupComposer() {
     try { this.composer?.dispose?.(); } catch { /* older three */ }
     const w = Math.max(2, window.innerWidth), h = Math.max(2, window.innerHeight);
-    const composer = new EffectComposer(this.renderer);
+    // Half-float buffers keep the HDR range for bloom, and the depth texture
+    // lets the SSR pass rebuild view-space positions and normals.
+    const mkTarget = () => new THREE.WebGLRenderTarget(w, h, {
+      type: THREE.HalfFloatType, depthBuffer: true, depthTexture: new THREE.DepthTexture(w, h, THREE.FloatType)
+    });
+    const composer = new EffectComposer(this.renderer, mkTarget());
     composer.setPixelRatio(this.renderer.getPixelRatio());
     composer.setSize(w, h);
     composer.addPass(new RenderPass(this.scene, this.camera));
-    if (this.settings.quality === 'high') {
-      composer.addPass(new UnrealBloomPass(new THREE.Vector2(w, h), 0.4, 0.55, 0.82));
+    const q = this.settings.quality;
+    this.ssrPass = null;
+    this.bloomPass = null;
+    this.fogPass = null;
+    if (q !== 'low') {
+      // Volumetric height fog + sun shafts (screen-space pass, runs on the HDR frame).
+      const fog = new VolumetricFogPass(this.camera, this.world.noiseTex2);
+      fog.source = this.world.getFogParams();
+      composer.addPass(fog);
+      this.fogPass = fog;
+      const ssr = new SsrPass(this.camera, { strength: q === 'high' ? 0.9 : 0.65, steps: q === 'high' ? 26 : 16 });
+      ssr.setQuality(q);
+      composer.addPass(ssr);
+      this.ssrPass = ssr;
+      const bloom = new UnrealBloomPass(new THREE.Vector2(w, h), q === 'high' ? 0.42 : 0.3, 0.62, q === 'high' ? 0.8 : 0.86);
+      composer.addPass(bloom);
+      this.bloomPass = bloom;
     }
     composer.addPass(new OutputPass());
     this.composer = composer;
@@ -201,10 +236,12 @@ export class Game {
       case 'timeOfDay':
         if (!['dawn', 'day', 'dusk', 'night'].includes(value)) return;
         s.timeOfDay = value; this.world.applyTimePreset(value);
+        this._refreshEnvironment();
         break;
       case 'weather':
         if (!['clear', 'rain'].includes(value)) return;
         s.weather = value; this.world.applyWeather(value);
+        this._refreshEnvironment();
         break;
       case 'cameraDistance': s.cameraDistance = clamp(Number(value), 4, 10); break;
       case 'cameraFov':
@@ -432,7 +469,8 @@ export class Game {
   _setupMenuBackground() {
     this.world.resetRun('free');
     this.world.setGateProgress(0, false);
-    this.physics.reset({ x: 4.8, z: 12.0, yaw: 0.9 });
+    const idle = this.world.menuIdle;
+    this.physics.reset({ x: idle.x, z: idle.z, yaw: idle.yaw });
     this.physics.setControls(0, 0, {});
     this.dust.clear();
     this.acc = 0;
@@ -865,16 +903,13 @@ export class Game {
     }
 
     if (!this.state.inRun) {
-      // Slow menu orbit around the plaza. On narrow landscape phones the menu
-      // panel covers 46vw, so use a tighter orbit with a shifted look target
-      // that keeps the rider inside the free left area beside the panel.
+      // Slow scenic orbit from the valley side, looking back up at the South
+      // Lane Tail switchbacks. Narrow phones use a tighter orbit and a shifted
+      // look target, so the rider stays in the free left area beside the panel.
       const narrow = window.innerWidth <= 900;
-      const a = narrow ? 0.8 + Math.sin(this.elapsed * 0.035) * 0.12 : 0.42 + Math.sin(this.elapsed * 0.035) * 0.4;
-      const cx = 0, cz = 5.0, radius = 17.5;
-      px = cx + Math.sin(a) * radius;
-      pz = cz + Math.cos(a) * radius;
-      py = 4.1 + Math.sin(this.elapsed * 0.11) * 0.3;
-      lx = narrow ? 0.8 : 0; ly = 2.2; lz = 4.6;
+      const m = this.world.menuCamera(this.elapsed, narrow, this._menuCam || (this._menuCam = {}));
+      px = m.px; py = m.py; pz = m.pz;
+      lx = m.lx; ly = m.ly; lz = m.lz;
       kPos = this.camSnap ? 1 : 1 - Math.exp(-2.2 * dt);
       kLook = kPos;
     } else {
@@ -908,7 +943,13 @@ export class Game {
     this.camLook.y += (ly - this.camLook.y) * kLook;
     this.camLook.z += (lz - this.camLook.z) * kLook;
 
-    // Keep the camera out of the floor on the menu orbit too.
+    // Keep the follow camera near the course so it never drifts into the peaks.
+    if (this.state.inRun && this.state.screen !== 'results') {
+      this.camPos.x = clamp(this.camPos.x, BOUNDS.minX - 18, BOUNDS.maxX + 18);
+      this.camPos.z = clamp(this.camPos.z, BOUNDS.minZ - 18, BOUNDS.maxZ + 18);
+    }
+
+    // Keep the camera out of the floor and above low obstacles.
     const floor = this.world.getHeight(this.camPos.x, this.camPos.z) + 0.7;
     const camY = Math.max(this.camPos.y, floor);
 
@@ -1090,6 +1131,8 @@ export class Game {
     this.dust.update(rawDt);
 
     this.world.update(rawDt, this.elapsed, this.camera);
+    // Re-bake the GI probe while the time of day or weather is blending.
+    if (this.world.envBlending && this.elapsed - this._lastEnvRefresh > 0.6) this._refreshEnvironment();
 
     // Audio follows the live skater state.
     this.audio.playing = this.state.screen === 'play' && Boolean(this.run?.active);
@@ -1105,7 +1148,12 @@ export class Game {
     if (this.state.screen === 'play' && this.run) this.ui.updateHud(this._hudState());
     if (this.ui.lockerPreview?.active) this.ui.lockerPreview.render(rawDt);
 
+    // Planar reflections: render the puddle mirrors before the main frame.
+    this.world.renderPlanarReflections(this.renderer, this.camera);
+    if (this.fogPass) { this.fogPass.source = this.world.getFogParams(); this.fogPass.camera = this.camera; }
     if (this.composer) this.composer.render();
     else this.renderer.render(this.scene, this.camera);
+    // Clear stale texture bindings (depth textures) so they don't leak into the next frame.
+    if (this.renderer.state && typeof this.renderer.state.reset === 'function') this.renderer.state.reset();
   }
 }
