@@ -134,17 +134,17 @@ export class PlanarPuddle {
     // Plane normal = the puddle's local +Y in world space (tilted with the road).
     _normal.set(0, 1, 0).transformDirection(this.mesh.matrixWorld).normalize();
     camera.getWorldPosition(_camPos);
-    const side = _view.copy(_camPos).cub(puddlePos).ot(_normal);
+    const side = _view.copy(_camPos).sub(puddlePos).dot(_normal);
     if (side < 0.02) return; // camera below the puddle plane
 
     // Mirror the camera position, look-at point and up vector across the plane.
-    _view.copy(_camPos).addScaledVector(normal, -2 * side);
+    _view.copy(_camPos).addScaledVector(_normal, -2 * side);
     camera.getWorldDirection(_target).add(_camPos);
     _target.sub(puddlePos);
-    _target.addScaledVector(normal, -2 * _target.dot(_normal));
+    _target.addScaledVector(_normal, -2 * _target.dot(_normal));
     _lookAt.copy(puddlePos).add(_target);
     const upW = _up.set(0, 1, 0).applyQuaternion(camera.quaternion);
-    upW.addScaledVector(_normal, -2 * upW.ot(_normal));
+    upW.addScaledVector(_normal, -2 * upW.dot(_normal));
 
     const vc = this.virtualCamera;
     vc.position.copy(_view);
@@ -155,7 +155,7 @@ export class PlanarPuddle {
     vc.projectionMatrix.copy(camera.projectionMatrix);
     vc.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
 
-    // Texture matrix: world position -> reflection texture UVS.
+    // Texture matrix: world position -> reflection texture UV.
     const tm = this.uniforms.uTextureMatrix.value;
     tm.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
     tm.multiply(vc.projectionMatrix);
@@ -165,7 +165,7 @@ export class PlanarPuddle {
     // Oblique near plane at the puddle surface: clips everything below it.
     _plane.setFromNormalAndCoplanarPoint(_normal, puddlePos);
     _plane.applyMatrix4(vc.matrixWorldInverse);
-    _clipPlane.set(_plane.normal.x, _plane.normal.y, _plane.normal.z&, _plane.constant);
+    _clipPlane.set(_plane.normal.x, _plane.normal.y, _plane.normal.z, _plane.constant);
     const pm = vc.projectionMatrix;
     _q.x = (Math.sign(_clipPlane.x) + pm.elements[8]) / pm.elements[0];
     _q.y = (Math.sign(_clipPlane.y) + pm.elements[9]) / pm.elements[5];
