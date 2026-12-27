@@ -59,8 +59,7 @@ jobs:
           check_tree vendor/Arc a9919813dd1742b0d2a71c1ac5439277a3539e804393aeaf53bd72ab5837db5f
           # Lower the Gradle heap to fit the runner, and flag compileSdk 36 for AGP 8.2.2.
           sed -i 's/-Xmx8192m/-Xmx6144m/' vendor/Mindustry-160.9/gradle.properties
-          # Turn off R8 shrinking for debug only: R8 fails on the missing merged_java_res/base.jar in this setup.
-          sed -i 's/minifyEnabled = true/minifyEnabled = it.name != "debug"/; s/shrinkResources = true/shrinkResources = it.name != "debug"/' vendor/Mindustry-160.9/android/build.gradle
+          # Keep R8 shrinking on: Mindustry crashes on start without it (missing default interface methods).
           grep -n 'minifyEnabled\|shrinkResources' vendor/Mindustry-160.9/android/build.gradle
           printf '\nandroid.suppressUnsupportedCompileSdk=36\n' >> vendor/Mindustry-160.9/gradle.properties
 
@@ -85,25 +84,8 @@ jobs:
           sed -i 's/applicationId "io.anuke.mindustry"/applicationId "com.wamachoche.game"/' "$BUILD"
           sed -i 's/versionCode = vcode/versionCode = 1609/' "$BUILD"
           grep -n 'applicationId\|versionCode = ' "$BUILD"
+          # Release signing uses the same fixed test key (passed as -P properties in the build step).
           base64 -d branding/wamachoche-signing.p12.b64 > vendor/Mindustry-160.9/android/wamachoche-signing.p12
-          cat >> "$BUILD" <<'GRADLE'
-
-          android{
-              signingConfigs{
-                  debug{
-                      storeFile file("wamachoche-signing.p12")
-                      storePassword "wamachoche"
-                      keyAlias "wamachoche"
-                      keyPassword "wamachoche"
-                  }
-              }
-              buildTypes{
-                  debug{
-                      signingConfig signingConfigs.debug
-                  }
-              }
-          }
-          GRADLE
 
       - name: Install Android SDK packages
         run: |
@@ -119,18 +101,23 @@ jobs:
           fi
           ls "$SDK/platforms" "$SDK/build-tools"
 
-      - name: Build debug APK
+      - name: Build release APK
         working-directory: vendor/Mindustry-160.9
         run: |
           set -o pipefail
-          ./gradlew android:assembleDebug -Pbuildversion=160.9 --no-daemon --console=plain --stacktrace 2>&1 | tee /tmp/mindustry-build.log
+          ./gradlew android:assembleRelease -Pbuildversion=160.9 \
+            -PRELEASE_STORE_FILE=wamachoche-signing.p12 \
+            -PRELEASE_STORE_PASSWORD=wamachoche \
+            -PRELEASE_KEY_ALIAS=wamachoche \
+            -PRELEASE_KEY_PASSWORD=wamachoche \
+            --no-daemon --console=plain --stacktrace 2>&1 | tee /tmp/mindustry-build.log
 
       - name: Save build error log to repo
         if: failure()
         continue-on-error: true
         run: |
           {
-            echo "Mindustry 160.9 debug APK build failed (run ${{ github.run_id }})"
+            echo "Mindustry 160.9 APK build failed (run ${{ github.run_id }})"
             echo "== errors =="
             grep -n -i -E "FAILURE|What went wrong|error:|Could not|Caused by|> Task .* FAILED|Exception|wrong|unresolved" /tmp/mindustry-build.log | head -n 100 || true
             echo "== tail =="
@@ -146,7 +133,7 @@ jobs:
       - name: Collect APK
         run: |
           set -euo pipefail
-          APK=$(find vendor/Mindustry-160.9/android/build/outputs/apk -name '*.apk' | head -n 1)
+          APK=$(find vendor/Mindustry-160.9/android/build/outputs/apk/release -name '*.apk' | head -n 1)
           test -n "$APK"
           echo "APK=$APK"
           mkdir -p apk
@@ -184,6 +171,6 @@ jobs:
             gh release upload "$TAG" apk/wamachoche.apk --clobber
           else
             gh release create "$TAG" apk/wamachoche.apk \
-              --title "wamachoche Android debug APK" \
-              --notes "Debug build of the Mindustry 160.9 source (GPLv3, by Anuken), renamed to wamachoche with a spider-web launcher logo. Source: https://github.com/Anuken/Mindustry tag v160.9. This is an unofficial modified test build."
+              --title "wamachoche Android APK" \
+              --notes "Release build of the Mindustry 160.9 source (GPLv3, by Anuken), renamed to wamachoche with a spider-web launcher logo. Source: https://github.com/Anuken/Mindustry tag v160.9. This is an unofficial modified test build."
           fi
