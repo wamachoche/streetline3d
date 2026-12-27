@@ -5,6 +5,7 @@ on:
   push:
     paths:
       - '.github/workflows/mindustry-apk.yml'
+      - 'branding/**'
 
 permissions:
   contents: write
@@ -63,6 +64,21 @@ jobs:
           grep -n 'minifyEnabled\|shrinkResources' vendor/Mindustry-160.9/android/build.gradle
           printf '\nandroid.suppressUnsupportedCompileSdk=36\n' >> vendor/Mindustry-160.9/gradle.properties
 
+      - name: Apply wamachoche name and spider-web logo
+        run: |
+          set -euo pipefail
+          RES=vendor/Mindustry-160.9/android/res
+          # Draw the wamachoche spider-web icons from branding/make_logo.py.
+          python3 -m pip install --quiet pillow
+          python3 branding/make_logo.py
+          # App name shown on the phone: wamachoche.
+          sed -i 's/>Mindustry</>wamachoche</' "$RES/values/strings.xml"
+          grep -n 'app_name' "$RES/values/strings.xml"
+          # Remove the stock Mindustry launcher icons, then add the wamachoche icons.
+          rm -f "$RES"/mipmap-*/ic_launcher*.webp "$RES"/mipmap-*/ic_launcher*.xml
+          cp -r branding/res/. "$RES/"
+          find "$RES" -name 'ic_launcher*' | sort
+
       - name: Install Android SDK packages
         run: |
           set -euo pipefail
@@ -92,7 +108,7 @@ jobs:
             echo "== errors =="
             grep -n -i -E "FAILURE|What went wrong|error:|Could not|Caused by|> Task .* FAILED|Exception|wrong|unresolved" /tmp/mindustry-build.log | head -n 100 || true
             echo "== tail =="
-            tail -n 150 industry-build.log 2>/dev/null || tail -n 150 /tmp/mindustry-build.log || true
+            tail -n 150 /tmp/mindustry-build.log || true
           } > apk/mindustry-build-error.txt
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -108,26 +124,27 @@ jobs:
           test -n "$APK"
           echo "APK=$APK"
           mkdir -p apk
-          cp "$APK" apk/Mindustry-160.9-debug.apk
-          ls -l apk/Mindustry-160.9-debug.apk
-          sha256sum apk/Mindustry-160.9-debug.apk
+          cp "$APK" apk/wamachoche.apk
+          ls -l apk/wamachoche.apk
+          sha256sum apk/wamachoche.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Mindustry-160.9-debug-apk
-          path: apk/Mindustry-160.9-debug.apk
+          name: wamachoche-apk
+          path: apk/wamachoche.apk
 
       - name: Commit APK to apk/
         continue-on-error: true
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add apk/Mindustry-160.9-debug.apk
+          git rm -q --ignore-unmatch apk/Mindustry-160.9-debug.apk
+          git add apk/wamachoche.apk
           if git diff --cached --quiet; then
             echo "APK unchanged"
           else
-            git commit -m "chore: update Mindustry debug APK"
+            git commit -m "chore: update wamachoche APK"
             git pull --rebase
             git push
           fi
@@ -136,11 +153,11 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="mindustry-v160.9"
+          TAG="wamachoche-v160.9"
           if gh release view "$TAG" > /dev/null 2>&1; then
-            gh release upload "$TAG" apk/Mindustry-160.9-debug.apk --clobber
+            gh release upload "$TAG" apk/wamachoche.apk --clobber
           else
-            gh release create "$TAG" apk/Mindustry-160.9-debug.apk \
-              --title "Mindustry 160.9 Android debug APK" \
-              --notes "Debug build of the Mindustry 160.9 source (GPLv3, by Anuken). Built from the official v160.9 source with the pinned Arc library. This is an unofficial test build."
+            gh release create "$TAG" apk/wamachoche.apk \
+              --title "wamachoche Android debug APK" \
+              --notes "Debug build of the Mindustry 160.9 source (GPLv3, by Anuken), renamed to wamachoche with a spider-web launcher logo. Source: https://github.com/Anuken/Mindustry tag v160.9. This is an unofficial modified test build."
           fi
