@@ -61,6 +61,17 @@ jobs:
           sed -i 's/-Xmx8192m/-Xmx6144m/' vendor/Mindustry-160.9/gradle.properties
           # Keep R8 shrinking on: Mindustry crashes on start without it (missing default interface methods).
           grep -n 'minifyEnabled\|shrinkResources' vendor/Mindustry-160.9/android/build.gradle
+          # Use lazy task configuration: the eager tasks.whenTaskAdded block breaks AGP 8.2.2
+          # and removes merged_java_res/base.jar before R8 runs.
+          python3 - <<'PY'
+          p = 'vendor/Mindustry-160.9/android/build.gradle'
+          s = open(p).read()
+          old = 'tasks.whenTaskAdded{ task ->'
+          assert old in s
+          s = s.replace(old, "tasks.matching{ t -> t.name == 'assembleDebug' || t.name == 'assembleRelease' }.configureEach{ task ->", 1)
+          open(p, 'w').write(s)
+          PY
+          grep -n 'configureEach\|whenTaskAdded' vendor/Mindustry-160.9/android/build.gradle
           printf '\nandroid.suppressUnsupportedCompileSdk=36\n' >> vendor/Mindustry-160.9/gradle.properties
 
       - name: Apply wamachoche name and spider-web logo
