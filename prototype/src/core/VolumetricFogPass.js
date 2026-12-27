@@ -118,7 +118,6 @@ export class VolumetricFogPass {
       depthTest: false, depthWrite: false
     });
     this.fsQuad = new FullScreenQuad(this.material);
-    this._vp = new THREE.Matrix4();
   }
 
   setSize() { /* full screen quad: nothing to resize */ }
@@ -143,7 +142,6 @@ export class VolumetricFogPass {
       u.uScatter.value = src.scatter;
       u.uTime.value = src.time;
     }
-    u.uInvViewProj.value.copy(cam.projectionMatrix).multiply(cam.matrixWorldInverse).invert();
     renderer.setRenderTarget(writeBuffer);
     this.fsQuad.render(renderer);
   }
