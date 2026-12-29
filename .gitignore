@@ -10,3 +10,8 @@ android/res/mipmap-xhdpi/
 android/res/mipmap-xxhdpi/
 android/res/mipmap-xxxhdpi/
 android/*.idsig
+
+# Signing keys: never commit these
+*.p12
+*.p12.b64
+*.jks

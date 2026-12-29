@@ -15,6 +15,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 150
     steps:
+      - name: Check signing secrets
+        env:
+          SIGNING_KEY_BASE64: ${{ secrets.SIGNING_KEY_BASE64 }}
+          SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+        run: |
+          if [ -z "$SIGNING_KEY_BASE64" ] || [ -z "$SIGNING_PASSWORD" ]; then
+            echo "::error::Add the SIGNING_KEY_BASE64 and SIGNING_PASSWORD repository secrets."
+            exit 1
+          fi
+
       - name: Checkout
         uses: actions/checkout@v4
 
@@ -88,15 +98,13 @@ jobs:
           rm -f "$RES"/mipmap-*/ic_launcher*.webp "$RES"/mipmap-*/ic_launcher*.xml
           cp -r branding/res/. "$RES/"
           find "$RES" -name 'ic_launcher*' | sort
-          # Install as its own app: new package id, fixed version code, fixed test key.
-          # The new id never conflicts with an installed Mindustry; the fixed key lets
+          # Install as its own app: new package id, fixed version code, signing key.
+          # The new id never conflicts with an installed Mindustry; using the same key lets
           # later wamachoche builds install over older ones.
           BUILD=vendor/Mindustry-160.9/android/build.gradle
           sed -i 's/applicationId "io.anuke.mindustry"/applicationId "com.wamachoche.game"/' "$BUILD"
           sed -i 's/versionCode = vcode/versionCode = 1609/' "$BUILD"
           grep -n 'applicationId\|versionCode = ' "$BUILD"
-          # Release signing uses the same fixed test key (passed as -P properties in the build step).
-          base64 -d branding/wamachoche-signing.p12.b64 > vendor/Mindustry-160.9/android/wamachoche-signing.p12
 
       - name: Install Android SDK packages
         run: |
@@ -122,13 +130,17 @@ jobs:
 
       - name: Build release APK
         working-directory: vendor/Mindustry-160.9
+        env:
+          SIGNING_KEY_BASE64: ${{ secrets.SIGNING_KEY_BASE64 }}
+          ORG_GRADLE_PROJECT_RELEASE_STORE_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+          ORG_GRADLE_PROJECT_RELEASE_KEY_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
         run: |
           set -o pipefail
+          printf '%s' "$SIGNING_KEY_BASE64" | base64 -d > android/wamachoche-signing.p12
+          trap 'rm -f android/wamachoche-signing.p12' EXIT
           ./gradlew android:assembleRelease -Pbuildversion=160.9 \
             -PRELEASE_STORE_FILE=wamachoche-signing.p12 \
-            -PRELEASE_STORE_PASSWORD=wamachoche \
             -PRELEASE_KEY_ALIAS=wamachoche \
-            -PRELEASE_KEY_PASSWORD=wamachoche \
             --no-daemon --console=plain --stacktrace 2>&1 | tee /tmp/mindustry-build.log
 
       - name: Save build error log to repo
