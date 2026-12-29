@@ -157,13 +157,13 @@ export class SsrPass {
     const u = this.uniforms;
     const cam = this.camera;
     u.tDiffuse.value = readBuffer.texture;
-    u.tDepth.value = readBuffer.depthTexture || null;
+    u.tDepth.value = this.depthSource.depthTexture;
     u.uNear.value = cam.near;
     u.uFar.value = cam.far;
     u.uProj.value.copy(cam.projectionMatrix);
     u.uInvProj.value.copy(cam.projectionMatrixInverse);
     u.uUpView.value.set(0, 1, 0).transformDirection(cam.matrixWorldInverse);
-    const active = Boolean(readBuffer.depthTexture) && Number(u.uSteps.value) >= 1;
+    const active = Number(u.uSteps.value) >= 1;
     u.uStrength.value = active ? this._baseStrength : 0;
     renderer.setRenderTarget(writeBuffer);
     this.fsQuad.render(renderer);

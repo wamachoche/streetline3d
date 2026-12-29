@@ -127,7 +127,7 @@ export class VolumetricFogPass {
     const cam = this.camera;
     const src = this.source;
     u.tDiffuse.value = readBuffer.texture;
-    u.tDepth.value = readBuffer.depthTexture || null;
+    u.tDepth.value = this.depthSource.depthTexture;
     u.uInvViewProj.value.copy(cam.projectionMatrix).multiply(cam.matrixWorldInverse).invert();
     cam.getWorldPosition(u.uCamPos.value);
     if (src) {

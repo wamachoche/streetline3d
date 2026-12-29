@@ -2,9 +2,10 @@
 // rendering pipeline, camera, world setup and the bridges between modules.
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ScenePass } from './ScenePass.js';
+import { SsgiPass } from './SsgiPass.js';
 import { SsrPass } from './SsrPass.js';
 import { VolumetricFogPass } from './VolumetricFogPass.js';
 
@@ -184,27 +185,31 @@ export class Game {
   _setupComposer() {
     try { this.composer?.dispose?.(); } catch { /* older three */ }
     const w = Math.max(2, window.innerWidth), h = Math.max(2, window.innerHeight);
-    // Half-float buffers keep the HDR range for bloom, and the depth texture
-    // lets the SSR pass rebuild view-space positions and normals.
-    const mkTarget = () => new THREE.WebGLRenderTarget(w, h, {
-      type: THREE.HalfFloatType, depthBuffer: true, depthTexture: new THREE.DepthTexture(w, h, THREE.FloatType)
-    });
-    const composer = new EffectComposer(this.renderer, mkTarget());
+    // Half-float buffers keep the HDR range for bloom. ScenePass owns the depth
+    // texture that the GI, fog and reflection passes read.
+    const composer = new EffectComposer(this.renderer, new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType }));
     composer.setPixelRatio(this.renderer.getPixelRatio());
     composer.setSize(w, h);
-    composer.addPass(new RenderPass(this.scene, this.camera));
+    const scenePass = new ScenePass(this.scene, this.camera);
+    composer.addPass(scenePass);
+    this.scenePass?.dispose();
+    this.scenePass = scenePass;
     const q = this.settings.quality;
     this.ssrPass = null;
     this.bloomPass = null;
     this.fogPass = null;
     if (q !== 'low') {
+      // One-bounce global illumination. High quality only: it costs 16 samples per pixel.
+      if (q === 'high') composer.addPass(new SsgiPass(this.camera, scenePass));
       // Volumetric height fog + sun shafts (screen-space pass, runs on the HDR frame).
       const fog = new VolumetricFogPass(this.camera, this.world.noiseTex2);
       fog.source = this.world.getFogParams();
+      fog.depthSource = scenePass;
       composer.addPass(fog);
       this.fogPass = fog;
       const ssr = new SsrPass(this.camera, { strength: q === 'high' ? 0.9 : 0.65, steps: q === 'high' ? 26 : 16 });
       ssr.setQuality(q);
+      ssr.depthSource = scenePass;
       composer.addPass(ssr);
       this.ssrPass = ssr;
       const bloom = new UnrealBloomPass(new THREE.Vector2(w, h), q === 'high' ? 0.42 : 0.3, 0.62, q === 'high' ? 0.8 : 0.86);
